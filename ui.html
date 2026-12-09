@@ -624,7 +624,8 @@ function selectKind(k) {
 function renderOpts() {
   const REF_KINDS = ['bar', 'line', 'area', 'scatter', 'combo'];
   const refDefs = REF_KINDS.includes(kind) ? [{ k: 'refline', label: '基準線の値', type: 'num' }, { k: 'reflabel', label: '基準線の名前', type: 'text' }] : [];
-  const defs = OPT_DEFS[kind].concat(refDefs).concat([{ k: 'title', label: '表題', type: 'text' }, { k: 'width', label: '幅（px）', type: 'size' }, { k: 'height', label: '高さ（px）', type: 'size' }]), o = cur().opts, box = $('opts');
+  const srcDefs = cur().source && KINDS[kind].agg_ok ? [{ k: 'agg', label: '集計（値）', type: 'select', choices: [['', 'しない'], ['sum', '合計'], ['mean', '平均'], ['median', '中央値'], ['min', '最小'], ['max', '最大'], ['count', '件数']] }, { k: 'timeunit', label: '日付のまとめ方', type: 'select', choices: [['', 'しない'], ['year', '年'], ['yearmonth', '年月'], ['month', '月（1〜12 月）'], ['day', '曜日'], ['hours', '時']] }] : [];
+  const defs = srcDefs.concat(OPT_DEFS[kind]).concat(refDefs).concat([{ k: 'title', label: '表題', type: 'text' }, { k: 'width', label: '幅（px）', type: 'size' }, { k: 'height', label: '高さ（px）', type: 'size' }]), o = cur().opts, box = $('opts');
   box.innerHTML = '';
   for (const d of defs) {
     const l = document.createElement('label'); l.className = 'row' + (d.type === 'check' ? ' chk' : '');
@@ -649,7 +650,7 @@ let seriesSig = null;
 function renderSeriesTypes() {
   let host = $('seriesTypes');
   if (kind !== 'combo') { if (host) host.remove(); return; }
-  const src = cur().source, n = src ? Math.max(1, src.cols.length - 1) : Math.max(1, usedCols() - 1), hdr = src ? src.cols : (cur().hasHeader && grid[0] ? grid[0] : []), names = Array.from({ length: n }, (_, i) => String((hdr[i + 1] || '')).trim() || '系列 ' + (i + 1));
+  const src = cur().source, hdr = cur().hasHeader && grid[0] ? grid[0] : [], n = src ? 0 : Math.max(1, usedCols() - 1), names = src ? ((src.groups || []).length ? src.groups : [src.cols[1] || '値']) : Array.from({ length: n }, (_, i) => String((hdr[i + 1] || '')).trim() || '系列 ' + (i + 1));
   const sig = names.join('|') + '#' + (cur().opts.marks || []).join(',');
   if (host && sig === seriesSig) return;
   seriesSig = sig;
@@ -670,11 +671,11 @@ function renderSeriesTypes() {
 function updateSource() {
   const src = cur().source, b = $('srcBanner');
   b.hidden = !src; $('gridwrap').style.opacity = src ? '.4' : ''; $('gridwrap').style.pointerEvents = src ? 'none' : '';
-  if (!src) return;
+  if (!src) { renderOpts(); return; }
   b.textContent = 'URL のデータを使っています: ' + src.url;
   const r = document.createElement('button'); r.textContent = '表に戻す'; r.title = 'URL の指定をやめて、表の入力に戻します';
   r.onclick = () => { cur().source = null; updateSource(); refresh(); }; b.appendChild(r);
-  seriesSig = null;
+  seriesSig = null; renderOpts();
 }
 // ---- 描画（入力 → Vega-Lite の仕様 → コード欄 → 図）
 const themeCache = {};
@@ -704,7 +705,7 @@ async function draw() {
   renderSeriesTypes();
   const my = ++seq, src = cur().source;
   let res;
-  if (src) res = await api().build_url(kind, src.url, src.cols, src.types, cur().opts);
+  if (src) res = await api().build_url(kind, src.url, src.cols, src.types, cur().opts, src.groups || []);
   else { const p = tableParts(); res = await api().build(kind, p.names, p.rows, cur().opts); }
   if (my !== seq) return;
   $('warns').innerHTML = (res.warnings || []).map(w => `<div class="w">${esc(w)}</div>`).join('');
@@ -760,7 +761,7 @@ $('btnLoadInput').onclick = async () => {
   if (!r.path) return;
   const d = r.data;
   if (!KINDS[d.kind]) { status('知らない種類のデータです: ' + d.kind, 6000); return; }
-  store[d.kind] = { txt: d.text || '', hasHeader: d.hasHeader !== false, opts: Object.assign(deep(KINDS[d.kind].opts), d.opts || {}), source: d.source && d.source.url ? { url: String(d.source.url), cols: d.source.cols || [], types: d.source.types || [] } : null };
+  store[d.kind] = { txt: d.text || '', hasHeader: d.hasHeader !== false, opts: Object.assign(deep(KINDS[d.kind].opts), d.opts || {}), source: d.source && d.source.url ? { url: String(d.source.url), cols: d.source.cols || [], types: d.source.types || [], groups: d.source.groups || [] } : null };
   undoStacks[d.kind] = { undo: [], redo: [], key: null, at: 0 };
   selectKind(d.kind); status('読み込みました: ' + r.path, 5000);
 };
@@ -783,7 +784,8 @@ async function renderMap() {
   const t = await api().table_rows(imp.text, $('impHeader').checked); imp.t = t;
   const names = t.names, n = names.length, types = info.types, used = new Set();
   $('impInfo').textContent = `${t.rows.length} 行・${n} 列を読み取りました。`;
-  roles().forEach((r, ri) => {
+  const useRoles = imp.url ? KINDS[kind].url_roles.map(r => Object.assign({}, r, { required: r.required && !(r.key === 'v' && KINDS[kind].agg_ok) })) : roles();
+  useRoles.forEach((r, ri) => {
     const sel = document.createElement('select'); sel.dataset.ri = ri;
     sel.innerHTML = (r.required ? '' : '<option value="-1">（使わない）</option>') + names.map((nm, i) => `<option value="${i}">${esc(nm || ('列' + (i + 1)))}（${({ quantitative: '数', temporal: '日付', nominal: 'ことば' })[types[i]] || ''}）</option>`).join('');
     const want = r.type === 'num' ? 'quantitative' : (r.type === 'cat' ? 'nominal' : null);
@@ -795,7 +797,7 @@ async function renderMap() {
     const lab = document.createElement('div'); lab.textContent = r.label + (r.required ? '' : '（省略可）');
     box.appendChild(lab); box.appendChild(sel);
   });
-  if (isWide()) {          // 横長の表: 項目の列を 1 つ選び、系列にする列（数の列）に印を付ける
+  if (isWide() && !imp.url) {          // 横長の表: 項目の列を 1 つ選び、系列にする列（数の列）に印を付ける
     const item = +box.querySelector('select').value, lab = document.createElement('div'), list = document.createElement('div');
     lab.textContent = KINDS[kind].matrix ? '横の項目にする列' : '系列の列'; list.style.cssText = 'display:flex;flex-wrap:wrap;gap:2px 14px';
     names.forEach((nm, i) => {
@@ -822,9 +824,10 @@ $('impOk').onclick = () => {
   const t = imp.t; if (!t) return;
   let sel = [...$('impMap').querySelectorAll('select')].map(s => +s.value);
   const hdr = $('impHeader').checked;
-  if (isWide()) sel = sel.concat([...$('impMap').querySelectorAll('input[type=checkbox]')].filter(c => c.checked).map(c => +c.value).filter(i => i !== sel[0]));
+  if (isWide() && !imp.url) sel = sel.concat([...$('impMap').querySelectorAll('input[type=checkbox]')].filter(c => c.checked).map(c => +c.value).filter(i => i !== sel[0]));
   if (imp.url) {          // URL のまま使う: 表には取り込まず、列の名前と種類だけ覚える
-    cur().source = { url: imp.urlValue, cols: sel.map(i => (i >= 0 ? t.names[i] : '')), types: sel.map(i => (i >= 0 ? imp.info.types[i] : '')) };
+    const gi = KINDS[kind].url_roles.findIndex(r => r.key === 's'), vals = gi >= 0 && sel[gi] >= 0 ? [...new Set(t.rows.map(r => r[sel[gi]] || '').filter(x => x))].slice(0, 12) : [];
+    cur().source = { url: imp.urlValue, cols: sel.map(i => (i >= 0 ? t.names[i] : '')), types: sel.map(i => (i >= 0 ? imp.info.types[i] : '')), groups: vals };
     updateSource(); refresh(); $('importDlg').close(); status('URL のデータを使います（表には取り込みません）', 5000); return;
   }
   cur().source = null; updateSource();

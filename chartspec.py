@@ -287,11 +287,40 @@ def _finish(kind, spec, opts):
 
 URL_RE = re.compile(r"^https?://[^\s]+$", re.I)
 NO_URL_KINDS = ("waterfall",)         # 累計を先に計算する図は、URL のデータのままでは描けない
+AGG_KINDS = ("bar", "line", "area", "combo", "pie", "polar", "heatmap")      # 集計（合計・平均など）できる図
+AGG_OPS = {"sum": "合計", "mean": "平均", "median": "中央値", "min": "最小", "max": "最大", "count": "件数"}
+# 日付のまとめ方: (ラベルの式, 並べ替え用の数の式)。日付は UTC で数える（日付だけの文字は UTC として読まれ、地域によって日がずれないように）
+TIME_UNITS = {
+    "year": ("utcFormat(datum.%(s)s, '%%Y') + '年'", "utcyear(datum.%(s)s)"),
+    "yearmonth": ("utcFormat(datum.%(s)s, '%%Y/%%m')", "utcyear(datum.%(s)s) * 100 + utcmonth(datum.%(s)s)"),
+    "month": ("(utcmonth(datum.%(s)s) + 1) + '月'", "utcmonth(datum.%(s)s)"),
+    "day": ("['日', '月', '火', '水', '木', '金', '土'][utcday(datum.%(s)s)] + '曜'", "utcday(datum.%(s)s)"),
+    "hours": ("utchours(datum.%(s)s) + '時'", "utchours(datum.%(s)s)"),
+}
+TIME_UNIT_NAMES = {"year": "年", "yearmonth": "年月", "month": "月", "day": "曜日", "hours": "時"}
 
 
-def build_url(kind, url, cols, coltypes, opts=None):
+def _sort_by(spec, key):
+    """まとめた日付（「1月」など）の軸を、文字の順ではなく、数の順（1 月、2 月…）に並べる。"""
+    if isinstance(spec, dict):
+        enc = spec.get("encoding")
+        if isinstance(enc, dict):
+            for ch in ("x", "y"):
+                e = enc.get(ch)
+                if isinstance(e, dict) and e.get("field") == key:
+                    e["type"] = "ordinal"
+                    e["sort"] = {"field": key + "_k", "op": "min"}
+        for v in spec.values():
+            _sort_by(v, key)
+    elif isinstance(spec, list):
+        for v in spec:
+            _sort_by(v, key)
+
+
+def build_url(kind, url, cols, coltypes, opts=None, groups=None):
     """外部の CSV（URL）を、data の url にそのまま書く仕様を作る。表に取り込まない（Markdown に貼っても、同じ URL から読む）。
-    cols: 役割の順の列名（使わない役割は空）。横長の図は [項目の列, 系列（横の項目）の列, …]。coltypes: 各列の種類（quantitative など）。"""
+    cols: 役割の順の列名（使わない役割は空）。coltypes: 各列の種類。opts の agg（集計）・timeunit（日付のまとめ方）で、
+    生データを、月ごとの平均などに集計して描ける。groups: 複合で、系列（色分けの列）に出てくる値の一覧。"""
     opts = dict(opts or {})
     if kind not in KINDS:
         return _fail("知らない種類です: %s" % kind)
@@ -300,60 +329,76 @@ def build_url(kind, url, cols, coltypes, opts=None):
     if not URL_RE.match(str(url or "").strip()):
         return _fail("http:// か https:// で始まる URL を指定してください")
     url = url.strip()
-    K = KINDS[kind]
-    roles = K["roles"]
+    roles = KINDS[kind]["roles"]
     cols = [c or "" for c in (cols or [])]
     ctype = {c: t for c, t in zip(cols, coltypes or []) if c}
     q = lambda c: "datum[%s]" % json.dumps(c, ensure_ascii=False)
     ok_num = lambda f: "isValid(datum[%s]) && isFinite(datum[%s])" % (json.dumps(f), json.dumps(f))
-    transform, titles, types, used = [], {}, {}, []
+    agg = opts.get("agg") if kind in AGG_KINDS and opts.get("agg") in AGG_OPS else None
+    tu = opts.get("timeunit") if kind in AGG_KINDS and opts.get("timeunit") in TIME_UNITS else None
+    warns, transform, titles, types, used, targets = [], [], {}, {}, [], []
     parse = {c: ("number" if t == "quantitative" else "date") for c, t in ctype.items() if t in ("quantitative", "temporal")}
     for key, label, req, vt in roles:
         titles[key] = label
-    if K.get("wide"):
-        if len(cols) < 2 or not cols[0]:
-            return _fail("項目の列と、値の列を 1 つ以上選んでください")
-        item, series = cols[0], cols[1:]
-        if K.get("matrix"):
-            transform = [{"calculate": q(item), "as": "y"}, {"fold": series, "as": ["x", "v"]}, {"calculate": "toNumber(datum.v)", "as": "v"}, {"filter": ok_num("v")}]
-            titles.update({"y": item, "x": "横", "v": "値"})
-            types.update({"x": "nominal", "y": "nominal", "v": "quantitative"})
-            used = ["x", "y", "v"]
-            opts["_matrix"] = True
+    for i, (key, label, req, vt) in enumerate(roles):
+        col = cols[i] if i < len(cols) else ""
+        if not col:
+            if req and not (agg == "count" and key == "v"):
+                return _fail("「%s」の列を選んでください" % label)
+            continue
+        used.append(key)
+        titles[key] = col
+        typ = {"num": "quantitative", "cat": "nominal"}.get(vt) or ctype.get(col, "nominal")
+        types[key] = typ
+        if typ == "quantitative":
+            transform.append({"calculate": "toNumber(%s)" % q(col), "as": key})
+            if req:
+                transform.append({"filter": ok_num(key)})
+        elif tu and key != "v" and ctype.get(col) == "temporal":       # 日付を「月」などにまとめる（並べ替え用の数も作る）
+            targets.append(key)
+            transform.append({"calculate": q(col), "as": key + "0"})
+            transform.append({"calculate": TIME_UNITS[tu][0] % {"s": key + "0"}, "as": key})
+            transform.append({"calculate": TIME_UNITS[tu][1] % {"s": key + "0"}, "as": key + "_k"})
+            types[key] = "nominal"
+            titles[key] = "%s（%s）" % (col, TIME_UNIT_NAMES[tu])
         else:
-            ckey = roles[0][0]
-            transform = [{"calculate": q(item), "as": ckey}, {"fold": series, "as": ["s", "v"]}, {"calculate": "toNumber(datum.v)", "as": "v"}, {"filter": ok_num("v")}]
-            titles.update({ckey: item, "s": "系列", "v": series[0] if len(series) == 1 and kind != "combo" else "値"})
-            types[ckey] = ctype.get(item, "nominal") if roles[0][3] == "any" else "nominal"
-            types.update({"v": "quantitative", "s": "nominal"})
-            used = [ckey, "v"] + (["s"] if len(series) > 1 or kind == "combo" else [])
-            opts["_series"] = [(i + 1, n) for i, n in enumerate(series)]
-    else:
-        for i, (key, label, req, vt) in enumerate(roles):
-            col = cols[i] if i < len(cols) else ""
-            if not col:
-                if req:
-                    return _fail("「%s」の列を選んでください" % label)
-                continue
-            used.append(key)
-            titles[key] = col
-            typ = {"num": "quantitative", "cat": "nominal"}.get(vt) or ctype.get(col, "nominal")
-            types[key] = typ
-            if typ == "quantitative":
-                transform.append({"calculate": "toNumber(%s)" % q(col), "as": key})
-                if req:
-                    transform.append({"filter": ok_num(key)})
-            else:
-                transform.append({"calculate": q(col), "as": key})
+            transform.append({"calculate": q(col), "as": key})
+    if tu and not targets:
+        warns.append("日付のまとめ方は、日付の列にだけ使えます（日付の列が選ばれていません）")
+    if agg and "v" in [k for k, *_r in roles]:
+        keys = [k for k in used if k != "v"]
+        if agg == "count":
+            transform.append({"aggregate": [{"op": "count", "as": "v"}], "groupby": keys + [k + "_k" for k in targets]})
+            titles["v"] = "件数"
+        else:
+            transform.append({"aggregate": [{"op": agg, "field": "v", "as": "v"}], "groupby": keys + [k + "_k" for k in targets]})
+            titles["v"] = "%s の%s" % (titles.get("v", "値"), AGG_OPS[agg])
+        types["v"] = "quantitative"
+        if "v" not in used:
+            used.append("v")
+    elif agg:
+        warns.append("この図では、集計は使えません")
     for key, *_r in roles:
         types.setdefault(key, "nominal")
+    if kind == "combo":              # 系列ごとに棒か線かを選ぶため、系列の名前（色分けの列の値）を渡す
+        if "s" in used:
+            names = [str(g) for g in (groups or [])][:12]
+            if not names:
+                return _fail("複合では、色分け（系列）の列の値を読み取れませんでした")
+        else:
+            names = [titles["v"]]
+            transform.append({"calculate": json.dumps(titles["v"], ensure_ascii=False), "as": "s"})
+            used.append("s")
+        opts["_series"] = [(i + 1, n) for i, n in enumerate(names)]
     try:
         spec = _BUILDERS[kind]([], types, titles, used, opts, None)
     except Exception as e:
         return _fail("図を作れませんでした: %s" % e)
+    for key in targets:
+        _sort_by(spec, key)
     spec["data"] = {"url": url, "format": {"type": "csv", **({"parse": parse} if parse else {})}}
     spec["transform"] = transform + spec.get("transform", [])
-    return {"spec": _finish(kind, spec, opts), "warnings": [], "error": ""}
+    return {"spec": _finish(kind, spec, opts), "warnings": warns, "error": ""}
 
 
 REF_KINDS = ("bar", "line", "area", "scatter", "combo")

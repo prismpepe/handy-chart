@@ -238,23 +238,42 @@ def test_設定_上位N件_階段_値ラベル_回帰線_ジッター():
 
 def test_外部CSVのURLを_dataのurlにそのまま書く():
     url = "https://vega.github.io/vega-lite/data/seattle-weather.csv"
-    # 縦長の図: 役割の順に列を選ぶ
     r = C.build_url("histogram", url, ["precipitation"], ["quantitative"])
     assert r["error"] == "" and r["spec"]["data"]["url"] == url and r["spec"]["data"]["format"]["type"] == "csv"
     assert "values" not in r["spec"]["data"] and r["spec"]["transform"][0]["as"] == "v"
-    # 横長の図: 項目の列と、系列の列。折りたたんで、縦長にする
-    r = C.build_url("bar", url, ["weather", "temp_max", "temp_min"], ["nominal", "quantitative", "quantitative"])
-    assert r["error"] == "" and any("fold" in t for t in r["spec"]["transform"])
-    assert r["spec"]["data"]["format"]["parse"] == {"temp_max": "number", "temp_min": "number"}
-    # 日付の項目は日付として読む。複合の系列は、列の順で棒／線
-    r = C.build_url("combo", url, ["date", "temp_max", "temp_min"], ["temporal", "quantitative", "quantitative"], {"marks": ["bar", "line"]})
-    assert r["spec"]["data"]["format"]["parse"]["date"] == "date" and [l["mark"]["type"] for l in r["spec"]["layer"]] == ["bar", "line"]
-    # ヒートマップ（クロス集計の形）
-    assert C.build_url("heatmap", url, ["weather", "wind"], ["nominal", "quantitative"])["error"] == ""
+    # 縦長（1 行に 1 件）の生データ: 項目・値・系列の順に列を選ぶ
+    r = C.build_url("bar", url, ["weather", "temp_max"], ["nominal", "quantitative"])
+    assert r["error"] == "" and r["spec"]["data"]["format"]["parse"] == {"temp_max": "number"}
     # 使えない場合は、理由を返す
     assert "http" in C.build_url("bar", "file:///x.csv", ["a", "b"], ["nominal", "quantitative"])["error"]
     assert "URL" in C.build_url("waterfall", url, ["a", "b"], ["nominal", "quantitative"])["error"]
     assert "列を選んで" in C.build_url("pie", url, ["", "x"], ["nominal", "quantitative"])["error"]
-    # URL のデータでも、基準線・大きさ・表題は付く
     r = C.build_url("line", url, ["date", "temp_max"], ["temporal", "quantitative"], {"refline": 20, "title": "気温", "width": 800})
     assert r["spec"]["width"] == 800 and r["spec"]["title"] == "気温" and any(l["mark"]["type"] == "rule" for l in r["spec"]["layer"])
+
+
+def test_URLの生データを_月ごとの平均などに集計する():
+    # Vega-Lite の例（seattle-weather）: 日付を月にまとめ、降水量の平均を折れ線にする
+    url = "https://vega.github.io/vega-lite/data/seattle-weather.csv"
+    r = C.build_url("line", url, ["date", "precipitation"], ["temporal", "quantitative"], {"agg": "mean", "timeunit": "month"})
+    assert r["error"] == "" and r["warnings"] == []
+    tr = r["spec"]["transform"]
+    assert any(t.get("as") == "x" and "utcmonth" in t.get("calculate", "") for t in tr)               # 日付 → 「1月」…
+    agg = [t for t in tr if "aggregate" in t][0]
+    assert agg["aggregate"] == [{"op": "mean", "field": "v", "as": "v"}] and agg["groupby"] == ["x", "x_k"]
+    enc = r["spec"]["encoding"]
+    assert enc["x"]["sort"] == {"field": "x_k", "op": "min"} and "平均" in enc["y"]["title"] and "月" in enc["x"]["title"]
+    # 系列（色分け）の列を足すと、系列ごとに集計する。件数は、値の列が要らない
+    r = C.build_url("bar", url, ["weather", "", "date"], ["nominal", "", "temporal"], {"agg": "count"})
+    assert r["error"] == ""
+    r = C.build_url("bar", url, ["weather", "", ""], ["nominal", "", ""], {"agg": "count"})
+    assert [t for t in r["spec"]["transform"] if "aggregate" in t][0]["aggregate"] == [{"op": "count", "as": "v"}]
+    # 日付でない列にまとめ方を指定しても、警告して、そのまま描く
+    r = C.build_url("bar", url, ["weather", "temp_max"], ["nominal", "quantitative"], {"timeunit": "month", "agg": "sum"})
+    assert any("日付の列" in w for w in r["warnings"])
+    # ヒートマップ: 月 × 天気ごとの平均
+    r = C.build_url("heatmap", url, ["date", "weather", "temp_max"], ["temporal", "nominal", "quantitative"], {"agg": "mean", "timeunit": "month"})
+    assert r["error"] == "" and r["spec"]["layer"][0]["encoding"]["x"]["sort"]["field"] == "x_k"
+    # 複合: 系列の値（色分けの列の値）を渡すと、棒／線を選べる
+    r = C.build_url("combo", url, ["date", "temp_max", "weather"], ["temporal", "quantitative", "nominal"], {"agg": "mean", "timeunit": "month", "marks": ["bar", "line"]}, ["sun", "rain"])
+    assert [l["mark"]["type"] for l in r["spec"]["layer"]] == ["bar", "line"]

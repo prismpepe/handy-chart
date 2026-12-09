@@ -63,6 +63,9 @@ def kinds_info():
     return [{"key": k, "label": d["label"], "wide": bool(d.get("wide")), "matrix": bool(d.get("matrix")),
              "heads": d.get("heads") or [roles_of(d)[0][1] + "（1 列目）", "系列 "] if d.get("wide") else [],
              "roles": [{"key": r[0], "label": r[1], "required": bool(r[2]), "type": r[3]} for r in roles_of(d)],
+             # URL のデータは、生データ（1 行に 1 件）を前提に、役割ごとに列を選ぶ。集計できる図の印も添える
+             "url_roles": [{"key": r[0], "label": r[1], "required": bool(r[2]), "type": r[3]} for r in d["roles"]],
+             "url_ok": k not in C.NO_URL_KINDS, "agg_ok": k in C.AGG_KINDS,
              "opts": C.DEFAULT_OPTS[k]} for k, d in C.KINDS.items()]
 
 
@@ -187,8 +190,8 @@ class Api:
         text, enc = C.decode_bytes(data)
         return {"name": url.rsplit("/", 1)[-1] or url, "text": text, "encoding": enc}
 
-    def build_url(self, kind, url, cols, coltypes, opts):
-        return C.build_url(kind, url, cols or [], coltypes or [], opts or {})
+    def build_url(self, kind, url, cols, coltypes, opts, groups=None):
+        return C.build_url(kind, url, cols or [], coltypes or [], opts or {}, groups or [])
 
     def copy_text(self, text):
         try:

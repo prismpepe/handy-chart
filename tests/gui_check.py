@@ -205,6 +205,16 @@ def drive():
         js("document.getElementById('impOk').click(); null"); time.sleep(3)
         check("URL の CSV: コードの data は url で、values は無い", js("(() => { const d = JSON.parse(document.getElementById('code').value).data; return [d.url, 'values' in d].join('|'); })()"), URL + '|false')
         check("URL の CSV: 図が描かれ、表は使えない状態になる", [drawn(), js("document.getElementById('gridwrap').style.pointerEvents"), js("document.getElementById('srcBanner').hidden")], [True, 'none', False])
+        # Vega-Lite の例と同じ図: 日付を月にまとめ、降水量の平均を折れ線にする
+        tab('line'); time.sleep(.6)
+        js("openImport('', 'URL', false, true); document.getElementById('impUrl').value = %s; document.getElementById('impFetch').click(); null" % json.dumps(URL))
+        wait("document.querySelectorAll('#impMap select').length > 0", 30)
+        js("var s = document.querySelectorAll('#impMap select'); s[0].value = '0'; s[1].value = '1'; null")
+        js("document.getElementById('impOk').click(); null"); time.sleep(2)
+        js("var o = document.getElementById('opt_agg'); o.value = 'mean'; o.dispatchEvent(new Event('change')); var u = document.getElementById('opt_timeunit'); u.value = 'month'; u.dispatchEvent(new Event('change')); null"); time.sleep(3)
+        check("URL の CSV: 月ごとの平均の折れ線が描かれる（12 か月の点）", [js("JSON.parse(document.getElementById('code').value).transform.some(t => t.aggregate)"), js("document.querySelectorAll('#chart svg .mark-line, #chart svg path.role-mark').length > 0"), js("(document.getElementById('chart').textContent.match(/\d+月/g) || []).length >= 12")], [True, True, True])
+        js("document.querySelector('#srcBanner button').click(); null"); time.sleep(1)
+        tab('histogram'); time.sleep(.6)
         js("document.querySelector('#srcBanner button').click(); null"); time.sleep(1)
         check("「表に戻す」で、表の入力に戻る", [js("'url' in JSON.parse(document.getElementById('code').value).data"), js("document.getElementById('srcBanner').hidden")], [False, True])
     else:
