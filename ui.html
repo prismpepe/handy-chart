@@ -105,7 +105,6 @@ dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1
     <p class="hint" id="kHint"></p>
     <div class="bar">
       <button id="btnCsv" class="primary" title="CSV・TSV・テキストのファイルを読み込みます（この画面へドラッグしても読み込めます）">CSV を開く…</button>
-      <button id="btnPaste" title="Excel などでコピーした表を、列を選んで取り込みます">貼り付けて取り込む…</button>
       <button id="btnSample">サンプルを入れる</button>
       <button id="btnClear">表を空にする</button>
     </div>
@@ -251,7 +250,7 @@ function ensureGrid(r, c) {
 }
 function clipCols(rows) {            // 列は、図の役割の数まで。多い分は捨てずに知らせる
   const n = roles().length, wide = Math.max(0, ...rows.map(r => r.length));
-  if (wide > n) status('列が多いため、先頭の ' + n + ' 列だけ貼りました（取り込むときは「貼り付けて取り込む」で列を選べます）', 6000);
+  if (wide > n) status('列が多いため、先頭の ' + n + ' 列だけ貼りました（列を選んで取り込むときは「CSV を開く…」へ）', 6000);
   return rows.map(r => r.slice(0, n));
 }
 
@@ -301,7 +300,7 @@ gridEl.addEventListener('paste', e => {
   const r0 = Number(el.dataset.r), c0 = Number(el.dataset.c), n = roles().length;
   if (r0 === 0 && c0 === 0) grid = [];
   rows.forEach((row, i) => row.forEach((v, j) => { if (c0 + j < n) { ensureGrid(r0 + i, c0 + j); grid[r0 + i][c0 + j] = v; } }));
-  if (Math.max(...rows.map(r => r.length)) + c0 > n) status('列が多いため、入る分だけ貼りました（取り込むときは「貼り付けて取り込む」で列を選べます）', 6000);
+  if (Math.max(...rows.map(r => r.length)) + c0 > n) status('列が多いため、入る分だけ貼りました（列を選んで取り込むときは「CSV を開く…」へ）', 6000);
   renderGrid(); syncGrid(); focusCell(r0, c0);
 });
 gridEl.addEventListener('keydown', e => {
@@ -748,7 +747,6 @@ $('btnCsv').onclick = async () => {
   if (!r.path) return;
   openImport(r.text, r.name + '（' + r.encoding + '）を取り込む', false);
 };
-$('btnPaste').onclick = () => openImport('', '貼り付けた表を取り込む', true);
 let dragN = 0;
 window.addEventListener('dragenter', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { dragN++; $('drop').style.display = 'flex'; } });
 window.addEventListener('dragleave', () => { dragN = Math.max(0, dragN - 1); if (!dragN) $('drop').style.display = 'none'; });
