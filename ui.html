@@ -620,8 +620,22 @@ $('btnSample').onclick = () => {
 $('hasHeader').onchange = () => { cur().hasHeader = $('hasHeader').checked; applyHeaderClass(); refresh(); };
 
 // ---- 図の種類
+// 起動: Python 側（pywebview）の準備が遅いと、画面が真っ白のまま止まる。準備ができるまで待ち（長めに）、失敗したら、やり直す
+let booted = false, bootTries = 0;
 async function boot() {
-  for (let i = 0; i < 100 && !api(); i++) await new Promise(r => setTimeout(r, 50));
+  if (booted) return;
+  booted = true;
+  try { await bootMain(); }
+  catch (e) {
+    booted = false; bootTries++;
+    $('empty').style.display = ''; $('empty').textContent = '起動しています…（' + bootTries + ' 回目のやり直し）' + (bootTries > 3 ? ' ' + (e && e.message || e) : '');
+    if (bootTries < 40) setTimeout(boot, 1000);
+  }
+}
+window.addEventListener('pywebviewready', boot);
+async function bootMain() {
+  for (let i = 0; i < 1200 && !(api() && typeof api().get_kinds === 'function'); i++) await new Promise(r => setTimeout(r, 50));
+  if (!(api() && typeof api().get_kinds === 'function')) throw new Error('アプリの本体に接続できません');
   const info = await api().get_kinds();
   SAMPLES = info.samples;
   info.kinds.forEach(k => { KINDS[k.key] = k; });
@@ -636,6 +650,7 @@ async function boot() {
   selectKind(KINDS[prefs.kind] ? prefs.kind : 'bar');
 }
 async function loadVega() {
+  if (window.vegaEmbed) return;
   for (const n of ['vega', 'vega-lite', 'vega-embed']) { const s = document.createElement('script'); s.textContent = await api().get_vendor(n); document.head.appendChild(s); }
   $('vlver').textContent = 'Vega-Lite ' + (window.vegaLite && vegaLite.version ? vegaLite.version : '');
 }
