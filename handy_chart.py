@@ -26,6 +26,29 @@ settings = runtime.Settings(APP_DIR)
 VENDOR = {"vega": "vega.min.js", "vega-lite": "vega-lite.min.js", "vega-embed": "vega-embed.min.js"}
 
 
+PROJECT_FORMAT = "HandyChart-input"      # 入力データのファイルの種別（ほかの JSON や、別のアプリのデータを読み込まない）
+PROJECT_VERSION = 1
+
+
+def parse_project(text):
+    """入力データのファイル（JSON）を読む。戻り値は (データ, エラーの文)。種別の印と版を確かめる。"""
+    import json
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return None, "JSON として読めません（壊れているか、別のファイルです）"
+    if not isinstance(data, dict) or data.get("format") != PROJECT_FORMAT:
+        return None, "Handy Chart の入力データではありません（別の JSON ファイルです）"
+    v = data.get("version")
+    if not isinstance(v, int) or v < 1:
+        return None, "入力データの版を読めません"
+    if v > PROJECT_VERSION:
+        return None, "新しい版の Handy Chart で保存したデータです（このアプリを更新してください）"
+    if data.get("kind") not in C.KINDS or not isinstance(data.get("text", ""), str):
+        return None, "入力データの中身を読めません（図の種類が分かりません）"
+    return data, ""
+
+
 def resource_path(name):
     base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
     return os.path.join(base, name)
@@ -153,8 +176,25 @@ class Api:
         except Exception:
             return ""
 
+    def open_input(self):
+        """入力データ（JSON）を、ファイルから読み込む。戻り値は {path, data}（取り消しなら path が空）か {error}。"""
+        path = dialogs.pick_data(None)
+        if not path:
+            return {"path": ""}
+        try:
+            if os.path.getsize(path) > MAX_FILE:
+                return {"error": "大きすぎるファイルです（20MB まで）"}
+            with open(path, "r", encoding="utf-8-sig") as f:
+                text = f.read()
+        except (OSError, UnicodeDecodeError) as e:
+            return {"error": "読み込めませんでした: %s" % e}
+        data, err = parse_project(text)
+        if err:
+            return {"error": err}
+        return {"path": path, "data": data}
+
     def save_text(self, kind, name, text):
-        if kind not in ("svg", "json"):
+        if kind not in ("svg", "json", "md"):
             return {"error": "知らない形式です"}
         path = dialogs.pick_save(None, name or ("chart." + kind), kind)
         if not path:

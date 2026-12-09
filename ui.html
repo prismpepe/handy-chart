@@ -2,59 +2,92 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>__APP_NAME__</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__APP_NAME__ v__APP_VERSION__</title>
 <style>
-:root { --bg: #fff; --fg: #1f2933; --muted: #6b7785; --border: #d5dbe3; --panel: #f5f7fa; --accent: #2f6fe4; --head: #e8eefb; --err: #b42318; }
+:root { --bg: #ffffff; --fg: #1f2328; --muted: #656d76; --border: #d0d7de; --panel: #f6f8fa; --accent: #1f6feb; --accent-fg: #fff;
+  --warn: #9a6700; --warn-bg: #fff8c5; --danger: #cf222e; --link: #0b66c3; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0d1117; --fg: #e6edf3; --muted: #8b949e; --border: #30363d; --panel: #161b22; --accent: #2f81f7; --accent-fg: #fff;
+    --warn: #e3b341; --warn-bg: #3a2f10; --danger: #ff7b72; --link: #58a6ff; }
+}
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; font: 14px/1.5 "Yu Gothic UI", "Meiryo UI", sans-serif; color: var(--fg); background: var(--bg); }
-body { display: flex; flex-direction: column; }
-button, select, input { font: inherit; color: inherit; }
-button { border: 1px solid var(--border); background: #fff; border-radius: 6px; padding: 4px 12px; cursor: pointer; }
-button:hover:not(:disabled) { background: var(--panel); }
-button:disabled { color: #aab2bd; cursor: default; }
-button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-#toolbar { display: flex; align-items: flex-end; gap: 4px; padding: 8px 12px 0; background: var(--panel); border-bottom: 1px solid var(--border); }
-#tabs { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
-#tabs .tab { border: 1px solid var(--border); border-bottom: none; border-radius: 8px 8px 0 0; background: #eceff4; padding: 6px 16px; margin-bottom: -1px; color: var(--muted); }
-#tabs .tab.on { background: var(--bg); color: var(--fg); border-top: 3px solid var(--accent); padding-top: 4px; font-weight: bold; }
-#btnAbout { align-self: center; margin-bottom: 4px; }
-#main { flex: 1; min-height: 0; display: flex; }
-#left { width: 460px; min-width: 300px; display: flex; flex-direction: column; gap: 8px; padding: 12px; overflow: auto; border-right: 1px solid var(--border); }
-#left h2 { margin: 0; font-size: 18px; }
-.hint { color: var(--muted); font-size: 12px; margin: 0; }
-.bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-#gridwrap { border: 1px solid var(--border); border-radius: 6px; overflow: auto; max-height: 46vh; background: #fff; }
-#grid { border-collapse: collapse; width: 100%; }
-#grid th, #grid td { border: 1px solid var(--border); padding: 0; }
-#grid th.rn { width: 34px; background: var(--panel); color: var(--muted); font-weight: normal; font-size: 12px; text-align: center; }
-#grid th.rn.sel { background: var(--head); }
-#grid thead th { background: var(--head); }
-#grid input { width: 100%; border: none; background: transparent; padding: 4px 6px; min-width: 90px; outline: none; }
-#grid thead input { font-weight: bold; text-align: center; }
-#grid thead .role { display: block; font-size: 11px; color: var(--muted); text-align: center; padding-top: 2px; }
-#grid td:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
-#opts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; align-items: center; }
-#opts label.k { color: var(--muted); font-size: 13px; }
-#opts input[type=text], #opts select { width: 100%; padding: 3px 6px; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
-#warns { color: #92400e; font-size: 12px; }
-#warns .w { background: #fef3c7; border-radius: 4px; padding: 2px 6px; margin-top: 2px; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--fg); font: 14px/1.5 "Yu Gothic UI", "Segoe UI", sans-serif; display: flex; flex-direction: column; }
+button, select, input, textarea { font: inherit; color: var(--fg); }
+button { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+button:disabled { opacity: .5; cursor: default; }
+select, input[type=text], input[type=number], textarea { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; }
+#toolbar { display: flex; align-items: flex-end; gap: 0 6px; padding: 10px 12px 0; border-bottom: 1px solid var(--border); background: var(--panel); }
+#tabs { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 2px 3px; flex: 1; }
+#tabs .tab { border: 1px solid var(--border); border-bottom: none; border-top: 3px solid transparent; border-radius: 8px 8px 0 0; background: color-mix(in srgb, var(--border) 40%, var(--panel)); padding: 4px 16px 5px; font-weight: 600; color: var(--muted); position: relative; margin-bottom: -1px; }
+#tabs .tab:hover { color: var(--fg); background: var(--panel); }
+#tabs .tab.on { color: var(--fg); background: var(--bg); border-top-color: var(--accent); z-index: 1; }
+#btnAbout { align-self: center; margin-bottom: 6px; }
+#main { flex: 1; min-height: 0; display: flex; position: relative; }
+#left { flex: none; width: 440px; min-width: 300px; border-right: 1px solid var(--border); padding: 12px 14px; overflow: auto; }
+#splitter { flex: none; width: 7px; margin: 0 -3px; cursor: col-resize; position: relative; z-index: 5; touch-action: none; }
+#splitter::after { content: ''; position: absolute; left: 3px; top: 0; bottom: 0; width: 1px; background: var(--border); }
+#splitter:hover::after, #splitter.drag::after { width: 3px; left: 2px; background: var(--accent); }
 #right { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-#preview { flex: 1; min-height: 0; padding: 12px; position: relative; overflow: auto; }
+h2 { margin: 0; font-size: 21px; }
+.inhead { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.inhead .grow, .codebar .grow { flex: 1; }
+.hint { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 0 0 10px; }
+.bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+.bar button { white-space: nowrap; }
+label.row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+label.row > span.k { width: 110px; flex: none; color: var(--muted); }
+label.row select, label.row input[type=text], label.row input[type=number] { flex: 1; min-width: 0; }
+label.row.chk { gap: 6px; }
+#opts { margin-top: 8px; }
+#warns { margin: 10px 0 0; }
+#warns .w { background: var(--warn-bg); color: var(--warn); border-radius: 6px; padding: 3px 8px; margin: 3px 0; font-size: 12px; }
+#preview { flex: 1; min-height: 0; position: relative; overflow: auto; padding: 12px; }
 #chart { width: 100%; height: 100%; }
-#perr { position: absolute; left: 20px; top: 20px; color: var(--err); }
-#empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); text-align: center; }
-#tools { border-top: 1px solid var(--border); padding: 8px 12px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; background: var(--panel); }
-#tools .grow { flex: 1; }
-#specwrap { border-top: 1px solid var(--border); height: 170px; display: flex; flex-direction: column; }
-#spec { flex: 1; width: 100%; border: none; resize: none; padding: 8px 12px; font: 12px/1.5 Consolas, "Yu Gothic UI", monospace; color: #374151; }
-#status { color: var(--muted); font-size: 12px; margin-left: 8px; }
-dialog { border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; max-width: 640px; width: 92vw; }
-dialog::backdrop { background: rgba(0,0,0,.25); }
+#perr { position: absolute; left: 20px; top: 20px; color: var(--danger); white-space: pre-wrap; }
+#empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); text-align: center; padding: 20px; }
+.codebar { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-top: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; }
+.codebar label.k { color: var(--muted); font-size: 12px; }
+#code { height: 200px; border: 0; border-top: 1px solid var(--border); border-radius: 0; font: 13px/1.45 Consolas, "BIZ UDGothic", monospace; resize: none; flex: none; white-space: pre; }
+#status { padding: 3px 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; min-height: 24px; }
+/* 表 */
+#gridwrap { height: 260px; min-height: 100px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); resize: vertical; }
+#gridwrap:focus { outline: none; }
+table.grid { border-collapse: collapse; width: 100%; table-layout: auto; }
+table.grid th, table.grid td { border: 1px solid var(--border); padding: 0; }
+table.grid th { position: sticky; top: 0; background: var(--panel); color: var(--muted); font-size: 11px; font-weight: 600; padding: 2px 6px; white-space: nowrap; z-index: 1; }
+table.grid th.role { color: var(--fg); background: linear-gradient(rgba(139, 92, 246, .2), rgba(139, 92, 246, .2)), var(--panel); }
+table.grid th.role.opt { background: linear-gradient(rgba(139, 92, 246, .08), rgba(139, 92, 246, .08)), var(--panel); font-weight: 400; }
+table.grid th.rn { position: static; width: 26px; min-width: 26px; text-align: center; font-weight: 400; user-select: none; }
+table.grid th.pick { cursor: pointer; }
+table.grid th.pick:hover { background: rgba(139, 92, 246, .25); }
+table.grid tr.sel td, table.grid tr.sel th.rn { background: rgba(139, 92, 246, .22); }
+table.grid td.rsel { background: rgba(139, 92, 246, .28); box-shadow: inset 0 0 0 1px rgba(139, 92, 246, .6); }
+#grid.ranging input.gc { user-select: none; caret-color: transparent; cursor: default; }
+input.gc { width: 100%; min-width: 90px; border: 0; border-radius: 0; background: transparent; padding: 3px 6px; outline: none; }
+td:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+tr.hd input.gc { font-weight: 700; background: var(--panel); }
+#ctxMenu { position: fixed; z-index: 60; min-width: 190px; background: var(--bg, #fff); color: var(--fg); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.25); padding: 4px 0; font-size: 13px; }
+#ctxMenu[hidden] { display: none; }
+#ctxMenu .it { display: flex; justify-content: space-between; gap: 18px; padding: 4px 14px; cursor: pointer; white-space: nowrap; }
+#ctxMenu .it:hover { background: var(--accent); color: var(--accent-fg); }
+#ctxMenu .it.off { color: var(--muted); cursor: default; }
+#ctxMenu .it.off:hover { background: transparent; color: var(--muted); }
+#ctxMenu .it.head { font-size: 12px; }
+#ctxMenu .key { color: var(--muted); }
+#ctxMenu .it:hover .key { color: inherit; }
+#ctxMenu .sep { height: 1px; margin: 3px 0; background: var(--border); }
+/* ダイアログ・ドロップ */
+dialog { border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; max-width: 660px; width: 92vw; background: var(--bg); color: var(--fg); }
+dialog::backdrop { background: rgba(0,0,0,.3); }
 dialog h3 { margin: 0 0 8px; }
-dialog .row { display: grid; grid-template-columns: 110px 1fr; gap: 6px 10px; align-items: center; margin: 4px 0; }
-dialog select { width: 100%; padding: 3px 6px; border: 1px solid var(--border); border-radius: 6px; }
 dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
-#ptext { width: 100%; height: 120px; font: 12px/1.4 Consolas, monospace; border: 1px solid var(--border); border-radius: 6px; padding: 6px; }
+#impMap { display: grid; grid-template-columns: 110px 1fr; gap: 6px 10px; align-items: center; margin: 4px 0; }
+#impMap select { width: 100%; }
+#ptext { width: 100%; height: 120px; font: 12px/1.4 Consolas, monospace; }
 #sampleTbl { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
 #sampleTbl td, #sampleTbl th { border: 1px solid var(--border); padding: 2px 8px; }
 #aNotices { max-height: 40vh; overflow: auto; white-space: pre-wrap; word-break: break-all; font-size: 12px; border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
@@ -62,47 +95,53 @@ dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1
 </style>
 </head>
 <body>
-<div id="toolbar"><span id="tabs"></span><button id="btnAbout" title="このアプリについて" aria-label="このアプリについて">ⓘ</button></div>
+<div id="toolbar"><span id="tabs"></span><button id="btnAbout" title="このアプリについて（バージョン・ライセンス）" aria-label="このアプリについて">ⓘ</button></div>
 <div id="main">
   <section id="left">
-    <h2 id="kTitle"></h2>
+    <div class="inhead"><h2 id="kTitle"></h2><span class="grow"></span><button id="btnSaveInput" title="いまの入力（表・設定）を、ファイル（JSON）に保存します">入力を保存</button><button id="btnLoadInput" title="保存した入力のファイルを読み込みます（図の種類も、そのファイルのものに切り替わります）">入力を読み込む</button></div>
     <p class="hint" id="kHint"></p>
     <div class="bar">
       <button id="btnCsv" class="primary" title="CSV・TSV・テキストのファイルを読み込みます（この画面へドラッグしても読み込めます）">CSV を開く…</button>
       <button id="btnPaste" title="Excel などでコピーした表を、列を選んで取り込みます">貼り付けて取り込む…</button>
-      <button id="btnSample">サンプル</button>
+      <button id="btnSample">サンプルを入れる</button>
       <button id="btnClear">表を空にする</button>
     </div>
-    <div id="gridwrap"><table id="grid"></table></div>
+    <div id="gridwrap" tabindex="-1"><div id="grid"></div></div>
     <div class="bar">
-      <button id="rowIns">行を挿入</button><button id="rowDel">行を削除</button>
+      <button id="rowIns" title="いま選んでいるセルの行の上に、空の行を入れます">行を挿入</button>
+      <button id="rowDel" title="いま選んでいるセルの行を消します">行を削除</button>
       <button id="btnUndo" title="Ctrl+Z">元に戻す</button><button id="btnRedo" title="Ctrl+Y">やり直す</button>
-      <span id="status"></span>
+      <button id="btnCopyTable" title="表の中身を、タブ区切りでコピーします（Excel に貼り付けられます）">表をコピー（Excel 用）</button>
     </div>
-    <div id="warns"></div>
+    <label class="row chk"><input type="checkbox" id="hasHeader" checked> 1 行目は見出し（軸や凡例の題になります）</label>
     <div id="opts"></div>
+    <div id="warns"></div>
   </section>
+  <div id="splitter" role="separator" aria-orientation="vertical" title="ドラッグして、入力欄とチャートの幅を変えます（ダブルクリックで元の幅）"></div>
   <section id="right">
     <div id="preview"><div id="empty">左の表に値を入れると、ここにグラフが出ます。</div><div id="chart"></div><div id="perr"></div></div>
-    <div id="tools">
-      <button id="btnPng">PNG 保存</button>
-      <label class="hint">倍率 <select id="pngScale"><option>1</option><option selected>2</option><option>3</option></select></label>
-      <button id="btnSvg">SVG 保存</button>
-      <button id="btnJson">Vega-Lite（JSON）保存</button>
-      <button id="btnCopyJson">JSON をコピー</button>
+    <div class="codebar">
+      <label class="k" for="theme">テーマ</label><select id="theme" title="グラフ全体の配色・書体（Vega のテーマ）。コードにも書き込まれるので、Markdown に貼っても同じ見た目になります"></select>
       <span class="grow"></span>
-      <span class="hint" id="vlver"></span>
+      <button id="btnCopy">コードをコピー</button>
+      <button id="btnCopyMd" title="```vega-lite で囲んでコピーします（Markdown に貼れます）">Markdown 用にコピー</button>
+      <button id="btnSaveJson">.json 保存</button>
+      <button id="btnSaveMd">.md 保存</button>
+      <button id="btnSaveSvg">SVG 保存</button>
+      <button id="btnSavePng" title="PNG 画像で保存します">PNG 保存</button><label for="pngScale" class="k" style="margin-left:6px">PNG の倍率</label><select id="pngScale" title="PNG 保存の大きさ（表示サイズの何倍の画素数で保存するか）"><option value="1">1 倍</option><option value="2" selected>2 倍</option><option value="3">3 倍</option></select>
+      <small id="vlver" class="hint" style="margin:0"></small>
     </div>
-    <div id="specwrap"><textarea id="spec" readonly spellcheck="false" aria-label="Vega-Lite の仕様（JSON）"></textarea></div>
+    <textarea id="code" spellcheck="false" title="コード欄で Vega-Lite の JSON を修正できます。ただし、入力データを変更すると、修正は上書きされます。"></textarea>
   </section>
 </div>
+<div id="status"></div>
 <div id="drop">ここへ CSV ファイルをドロップ</div>
 
 <dialog id="importDlg">
   <h3 id="impTitle">表を取り込む</h3>
   <div id="impPasteBox"><p class="hint" style="margin:0 0 4px">Excel などでコピーした表を、ここへ貼り付けてください。</p><textarea id="ptext" spellcheck="false"></textarea></div>
-  <p class="hint" id="impInfo"></p>
-  <label id="impHeaderRow"><input type="checkbox" id="impHeader"> 1 行目は見出し</label>
+  <p class="hint" id="impInfo" style="margin:6px 0"></p>
+  <label class="row chk"><input type="checkbox" id="impHeader"> 1 行目は見出し</label>
   <p class="hint" style="margin:8px 0 2px">表のどの列を、どの役割に使うかを選びます。</p>
   <div id="impMap"></div>
   <table id="sampleTbl"></table>
@@ -112,16 +151,18 @@ dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1
   <h3>__APP_NAME__ v__APP_VERSION__</h3>
   <p class="hint">表・CSV から、Vega-Lite のグラフを作ります。ネットワークには接続しません。</p>
   <div id="aNotices"></div>
-  <div class="btns"><button id="aClose">閉じる</button></div>
+  <div class="btns"><button id="aClose" class="primary">閉じる</button></div>
 </dialog>
 
 <script>
 const $ = id => document.getElementById(id);
 const api = () => window.pywebview && window.pywebview.api;
-const ROWS_MIN = 8;
-let KINDS = {}, SCHEMES = [], SAMPLES = {}, kind = 'bar', view = null, lastSpec = null;
-const store = {};            // 図の種類ごとの入力: {names, grid, opts, undo, redo}
-const COMMON_OPTS = [{ k: 'title', label: '表題', type: 'text' }, { k: 'scheme', label: '色', type: 'select', choices: [['', '（既定）']] }];
+const MIN_ROWS = 8, SPARE_ROWS = 3;
+const THEMES = [['', '既定'], ['excel', 'Excel'], ['ggplot2', 'ggplot2'], ['quartz', 'Quartz'], ['vox', 'Vox'], ['fivethirtyeight', 'FiveThirtyEight'], ['latimes', 'LA Times'],
+  ['urbaninstitute', 'Urban Institute'], ['googlecharts', 'Google Charts'], ['powerbi', 'Power BI'], ['carbonwhite', 'Carbon（白）'], ['dark', 'ダーク']];
+let KINDS = {}, SAMPLES = {}, kind = 'bar', view = null, lastSpec = null, kindShown = false;
+const store = {};             // 図の種類ごとの入力: {txt, hasHeader, opts}
+const undoStacks = {};        // 図の種類ごとの「元に戻す」「やり直す」（表の中身の文字を、そのまま積む）
 const OPT_DEFS = {
   bar: [{ k: 'orient', label: '向き', type: 'select', choices: [['v', '縦'], ['h', '横']] }, { k: 'stack', label: '系列があるとき', type: 'select', choices: [['zero', '積み上げ'], ['group', '横に並べる'], ['normalize', '100% 積み上げ']] },
         { k: 'sort', label: '並び順', type: 'select', choices: [['none', '入力のまま'], ['desc', '値の大きい順'], ['asc', '値の小さい順']] }, { k: 'labels', label: '値を表示', type: 'check' }],
@@ -144,211 +185,534 @@ const HINTS = {
   heatmap: '「横」と「縦」の組み合わせごとの値を、色の濃さで見ます。',
 };
 const deep = o => JSON.parse(JSON.stringify(o));
-function st() { return store[kind]; }
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 function status(t, ms) { const s = $('status'); s.textContent = t || ''; if (t && ms) setTimeout(() => { if (s.textContent === t) s.textContent = ''; }, ms); }
+function cur() { return store[kind]; }
+function roles() { return KINDS[kind].roles; }
 
-// ---- 起動
+// ---- 表の中身: 正本は cur().txt（タブ区切り）。grid は、それを行の配列にしたもの
+let grid = [], gridFocus = { r: 0, c: 0 }, gridRowMark = null, gridRowTo = null, rowDragFrom = null, cellSel = null, cellDrag = null;
+function trimRows(rows) { while (rows.length && rows[rows.length - 1].every(c => c === '')) rows.pop(); return rows; }
+function textToGrid(t) { grid = trimRows(String(t || '').replace(/\r/g, '').split('\n').map(l => l.split('\t'))); if (grid.length === 1 && grid[0].length === 1 && grid[0][0] === '') grid = []; }
+function rowsToText(rows0) {
+  const rows = rows0.map(r => { const a = r.slice(); while (a.length && !a[a.length - 1]) a.pop(); return a.map(c => String(c || '').replace(/[\t\r\n]+/g, ' ')); });
+  while (rows.length && !rows[rows.length - 1].length) rows.pop();
+  return rows.map(r => r.join('\t')).join('\n');
+}
+function setText(v) { cur().txt = v; textToGrid(v); renderGrid(); }
+function syncGrid(groupKey) {
+  const nv = rowsToText(grid), pv = cur().txt;
+  if (nv !== pv) recordUndo(pv, groupKey);
+  cur().txt = nv;
+  refresh();
+}
+// 貼り付けた文字を、表にする。Excel（タブ）・CSV・Markdown の表・1 列の一覧。表に見えない 1 行の文字は null
+function parseDelimited(text, d) {
+  const rows = []; let row = [], c = '', i = 0, quoted = false;
+  while (i < text.length) {
+    const ch = text[i];
+    if (quoted) { if (ch === '"') { if (text[i + 1] === '"') { c += '"'; i += 2; continue; } quoted = false; i++; continue; } c += ch; i++; continue; }
+    if (ch === '"' && c === '') { quoted = true; i++; continue; }
+    if (ch === d) { row.push(c); c = ''; i++; continue; }
+    if (ch === '\n') { row.push(c); rows.push(row); row = []; c = ''; i++; continue; }
+    c += ch; i++;
+  }
+  row.push(c); rows.push(row);
+  return rows;
+}
+function parseClip(raw) {
+  const text = String(raw).replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+  if (!text) return null;
+  const lines = text.split('\n');
+  if (lines.length >= 2 && /^\s*\|/.test(lines[0])) {
+    const sep = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+    return lines.filter(l => !sep.test(l)).map(l => l.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|')));
+  }
+  if (text.includes('\t')) return parseDelimited(text, '\t');
+  if (lines.length >= 2 && lines.every(l => l.includes(','))) return parseDelimited(text, ',');
+  if (lines.length >= 2) return lines.map(l => [l]);
+  return null;
+}
+function clipRows(raw) { const t = String(raw || '').replace(/\r\n?/g, '\n').replace(/\n+$/, ''); if (!t) return null; return parseClip(raw) || [[t]]; }
+const cellText = v => String(v || '').replace(/[\t\r\n]+/g, ' ');
+function rowsClipText(rows, a, b) {
+  const out = [];
+  for (let i = a; i <= b; i++) { const cells = (rows[i] || []).map(cellText); while (cells.length && !cells[cells.length - 1]) cells.pop(); out.push(cells.join('\t')); }
+  return out.join('\n');
+}
+function ensureGrid(r, c) {
+  const n = roles().length;
+  while (grid.length <= r) grid.push([]);
+  for (const row of grid) while (row.length < n) row.push('');
+}
+function clipCols(rows) {            // 列は、図の役割の数まで。多い分は捨てずに知らせる
+  const n = roles().length, wide = Math.max(0, ...rows.map(r => r.length));
+  if (wide > n) status('列が多いため、先頭の ' + n + ' 列だけ貼りました（取り込むときは「貼り付けて取り込む」で列を選べます）', 6000);
+  return rows.map(r => r.slice(0, n));
+}
+
+// ---- 表の表示
+function renderGrid() {
+  const host = $('grid'), R = roles(), n = R.length, rows = Math.max(MIN_ROWS, grid.length + SPARE_ROWS);
+  const t = document.createElement('table'); t.className = 'grid';
+  const head = t.createTHead().insertRow();
+  const corner = document.createElement('th'); corner.className = 'rn'; head.appendChild(corner);
+  R.forEach(r => { const th = document.createElement('th'); th.textContent = r.label + (r.required ? '' : '（省略可）'); th.classList.add('role'); if (!r.required) th.classList.add('opt'); th.title = r.required ? 'この列の役割: ' + r.label : 'この列の役割: ' + r.label + '（省略できます）'; head.appendChild(th); });
+  const body = t.createTBody();
+  for (let r = 0; r < rows; r++) {
+    const tr = body.insertRow(); tr.dataset.r = r;
+    const rn = document.createElement('th'); rn.className = 'rn pick'; rn.textContent = r + 1; rn.title = '行を選びます（Shift を押しながら、またはドラッグで、複数行。右クリックで、コピー・切り取り・貼り付け・挿入・複製・移動など）'; tr.appendChild(rn);
+    for (let c = 0; c < n; c++) {
+      const td = tr.insertCell(), inp = document.createElement('input');
+      inp.className = 'gc'; inp.spellcheck = false; inp.dataset.r = r; inp.dataset.c = c; inp.value = (grid[r] && grid[r][c]) || '';
+      td.appendChild(inp);
+    }
+  }
+  host.innerHTML = ''; host.appendChild(t);
+  applyHeaderClass(); paintRowMark(); paintCellSel();
+}
+function applyHeaderClass() { const t = document.querySelector('#grid table'); if (!t || !t.tBodies[0]) return; const f = t.tBodies[0].rows[0]; if (f) f.classList.toggle('hd', $('hasHeader').checked); }
+function focusCell(r, c) { const el = document.querySelector('#grid input[data-r="' + r + '"][data-c="' + c + '"]'); if (el) { el.focus(); el.select(); } }
+function focusCaret(r, c) { const el = document.querySelector('#grid input[data-r="' + r + '"][data-c="' + c + '"]'); if (el) { el.focus(); const n = el.value.length; el.setSelectionRange(n, n); } }
+const gridEl = $('grid'), gridWrap = $('gridwrap');
+function growGridIfNeeded(el) {          // 行が足りなくなったら、作り直す。日本語の変換中に作り直すと壊れるので、確定してから
+  const r = Number(el.dataset.r), c = Number(el.dataset.c), t = gridEl.querySelector('table');
+  if (r + 1 + SPARE_ROWS > t.tBodies[0].rows.length) { renderGrid(); focusCaret(r, c); }
+}
+gridEl.addEventListener('input', e => {
+  const el = e.target; if (!el.classList.contains('gc')) return;
+  const r = Number(el.dataset.r), c = Number(el.dataset.c);
+  ensureGrid(r, c); grid[r][c] = el.value;
+  syncGrid('g' + r + ',' + c);
+  if (!e.isComposing) growGridIfNeeded(el);
+});
+gridEl.addEventListener('compositionend', e => { const el = e.target; if (!el.classList.contains('gc')) return; setTimeout(() => { if (document.body.contains(el)) growGridIfNeeded(el); }, 0); });
+gridEl.addEventListener('focusin', e => { const el = e.target; if (el.classList.contains('gc')) { gridFocus = { r: Number(el.dataset.r), c: Number(el.dataset.c) }; clearGridMark(); if (cellSel) setCellSel(null); } });
+function clearGridMark() { gridRowMark = null; gridRowTo = null; gridEl.querySelectorAll('tr.sel').forEach(t => t.classList.remove('sel')); }
+gridEl.addEventListener('paste', e => {
+  const el = e.target; if (!el.classList.contains('gc')) return;
+  const rows = parseClip((e.clipboardData || window.clipboardData).getData('text'));
+  if (!rows) return;
+  e.preventDefault();
+  const r0 = Number(el.dataset.r), c0 = Number(el.dataset.c), n = roles().length;
+  if (r0 === 0 && c0 === 0) grid = [];
+  rows.forEach((row, i) => row.forEach((v, j) => { if (c0 + j < n) { ensureGrid(r0 + i, c0 + j); grid[r0 + i][c0 + j] = v; } }));
+  if (Math.max(...rows.map(r => r.length)) + c0 > n) status('列が多いため、入る分だけ貼りました（取り込むときは「貼り付けて取り込む」で列を選べます）', 6000);
+  renderGrid(); syncGrid(); focusCell(r0, c0);
+});
+gridEl.addEventListener('keydown', e => {
+  const el = e.target; if (!el.classList.contains('gc') || e.isComposing) return;
+  const r = Number(el.dataset.r), c = Number(el.dataset.c), n = roles().length;
+  if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); const d = e.key === 'ArrowUp' ? -1 : 1; if (rowMove(rowTable, d, [r, r])) focusCell(r + d, c); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); if (fillDown(r, r, c, c)) { renderGrid(); syncGrid(); focusCell(r, c); } return; }
+  if (e.key === 'Enter') { e.preventDefault(); focusCell(e.shiftKey ? Math.max(0, r - 1) : r + 1, c); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); focusCell(r + 1, c); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); focusCell(Math.max(0, r - 1), c); }
+  else if (e.key === 'ArrowRight' && el.selectionStart === el.value.length && el.selectionEnd === el.value.length && c < n - 1) { e.preventDefault(); focusCell(r, c + 1); }
+  else if (e.key === 'ArrowLeft' && el.selectionStart === 0 && el.selectionEnd === 0) { e.preventDefault(); focusCell(r, Math.max(0, c - 1)); }
+});
+
+// ---- 元に戻す・やり直す（図の種類ごと。表の中身の文字を、そのまま積む）
+function ustack() { return undoStacks[kind] = undoStacks[kind] || { undo: [], redo: [], key: null, at: 0 }; }
+function recordUndo(prev, groupKey) {
+  const u = ustack(), now = Date.now();
+  u.redo.length = 0;
+  if (groupKey && u.key === groupKey && now - u.at < 1500) { u.at = now; return; }      // 同じセルへの打ち込みは、ひとまとめ
+  u.undo.push(prev); if (u.undo.length > 200) u.undo.shift();
+  u.key = groupKey || null; u.at = now;
+}
+function undoStep(dir) {
+  const u = ustack(), from = dir < 0 ? u.undo : u.redo, to = dir < 0 ? u.redo : u.undo;
+  if (!from.length) { status(dir < 0 ? 'これ以上、元に戻せません' : 'やり直せる操作はありません', 2500); return; }
+  to.push(cur().txt); u.key = null;
+  clearGridMark(); setCellSel(null);
+  setText(from.pop()); refresh();
+  focusCell(gridFocus.r, gridFocus.c);
+  status((dir < 0 ? '元に戻しました' : 'やり直しました') + '（あと ' + from.length + ' 回）', 2500);
+}
+document.addEventListener('keydown', e => {
+  if (e.isComposing || !(e.ctrlKey || e.metaKey) || e.altKey || $('importDlg').open) return;
+  const k = e.key.toLowerCase(); if (k !== 'z' && k !== 'y') return;
+  const a = document.activeElement; if (!a || !gridWrap.contains(a)) return;
+  e.preventDefault(); undoStep(k === 'y' || e.shiftKey ? 1 : -1);
+}, true);
+
+// ---- 右クリックメニュー
+const ctxMenu = document.createElement('div'); ctxMenu.id = 'ctxMenu'; ctxMenu.hidden = true; document.body.appendChild(ctxMenu);
+function hideCtxMenu() { ctxMenu.hidden = true; }
+function showCtxMenu(x, y, items) {
+  ctxMenu.innerHTML = '';
+  for (const it of items) {
+    if (it === '-') { const s = document.createElement('div'); s.className = 'sep'; ctxMenu.appendChild(s); continue; }
+    const d = document.createElement('div'); d.className = 'it' + (it.off ? ' off' : '') + (it.head ? ' head' : '');
+    const l = document.createElement('span'); l.textContent = it.label; d.appendChild(l);
+    if (it.key) { const k = document.createElement('span'); k.className = 'key'; k.textContent = it.key; d.appendChild(k); }
+    if (!it.off) d.addEventListener('mousedown', ev => { ev.preventDefault(); ev.stopPropagation(); hideCtxMenu(); it.run(); });
+    ctxMenu.appendChild(d);
+  }
+  ctxMenu.hidden = false;
+  ctxMenu.style.left = Math.max(0, Math.min(x, window.innerWidth - ctxMenu.offsetWidth - 4)) + 'px';
+  ctxMenu.style.top = Math.max(0, Math.min(y, window.innerHeight - ctxMenu.offsetHeight - 4)) + 'px';
+}
+document.addEventListener('mousedown', e => { if (!ctxMenu.hidden && !ctxMenu.contains(e.target)) hideCtxMenu(); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') hideCtxMenu(); });
+window.addEventListener('blur', hideCtxMenu);
+document.addEventListener('scroll', hideCtxMenu, true);
+
+// ---- 行の操作（行番号を押して選ぶ。Shift・ドラッグで複数行）
+const rowTable = {
+  rows: () => grid,
+  range: () => rowRange(),
+  select: (a, b) => selectGridRows(a, b),
+  changed: () => { renderGrid(); syncGrid(); },
+};
+function rowRange() { if (gridRowMark === null) return null; const b = gridRowTo === null ? gridRowMark : gridRowTo; return [Math.min(gridRowMark, b), Math.max(gridRowMark, b)]; }
+function paintRowMark() {
+  gridEl.querySelectorAll('tr.sel').forEach(t => t.classList.remove('sel'));
+  const rg = rowRange(); if (!rg) return;
+  for (let r = rg[0]; r <= rg[1]; r++) { const tr = gridEl.querySelector('tbody tr[data-r="' + r + '"]'); if (tr) tr.classList.add('sel'); }
+}
+function selectGridRows(a, b) { setCellSel(null); gridRowMark = a; gridRowTo = b === a ? null : b; gridFocus = { r: a, c: gridFocus.c }; paintRowMark(); }
+async function rowCopy(t, cut) {
+  const [a, b] = t.range(), text = rowsClipText(t.rows(), a, b);
+  if (!text.replace(/\n/g, '')) { status('選んだ行は空です', 3000); return; }
+  if (!(await api().copy_text(text))) { status('コピーできませんでした', 4000); return; }
+  const n = b - a + 1;
+  if (cut) { t.rows().splice(a, n); t.select(a, a); t.changed(); }
+  status((cut ? '切り取りました: ' : 'コピーしました: ') + n + ' 行（Excel などにも貼り付けられます）', 4000);
+}
+async function rowPaste(t, insert) {
+  const [a] = t.range(), rows = clipRows(await api().read_text());
+  if (!rows) { status('貼り付けるものが、クリップボードにありません', 4000); return; }
+  const c = t.rows(), norm = clipCols(rows).map(r => r.map(v => String(v)));
+  if (insert) { while (c.length < a) c.push([]); c.splice(a, 0, ...norm); }
+  else { while (c.length < a + norm.length) c.push([]); norm.forEach((r, i) => { c[a + i] = r.slice(); }); }
+  t.select(a, a + norm.length - 1); t.changed();
+  status((insert ? '挿入して貼り付けました: ' : '貼り付けました: ') + norm.length + ' 行', 4000);
+}
+function rowInsert(t) { const [a, b] = t.range(), c = t.rows(), n = b - a + 1; while (c.length < a) c.push([]); c.splice(a, 0, ...Array.from({ length: n }, () => [])); t.select(a, b); t.changed(); }
+function rowDelete(t) { const [a, b] = t.range(), c = t.rows(); if (a < c.length) c.splice(a, b - a + 1); t.select(a, a); t.changed(); }
+function rowDuplicate(t) {
+  const [a, b] = t.range(), c = t.rows();
+  while (c.length <= b) c.push([]);
+  const copy = c.slice(a, b + 1).map(r => r.slice());
+  c.splice(b + 1, 0, ...copy); t.select(b + 1, b + copy.length); t.changed();
+  status('複製しました: ' + copy.length + ' 行', 3000);
+}
+function rowMove(t, dir, rg) {
+  const [a, b] = rg || t.range(), c = t.rows();
+  if (dir < 0 && a === 0) return false;
+  while (c.length < b + 2) c.push([]);
+  if (dir < 0) { const x = c.splice(a - 1, 1)[0]; c.splice(b, 0, x); t.select(a - 1, b - 1); }
+  else { const x = c.splice(b + 1, 1)[0]; c.splice(a, 0, x); t.select(a + 1, b + 1); }
+  t.changed();
+  return true;
+}
+function fillDown(r0, r1, c0, c1) {         // 範囲が 2 行以上なら先頭の行の値を下へ。1 行（1 セル）なら、すぐ上の行の値を
+  if (r0 === r1) { if (r0 === 0) return false; r0--; }
+  if (r0 >= grid.length) return false;
+  for (let r = r0 + 1; r <= r1; r++) for (let c = c0; c <= c1; c++) { ensureGrid(r, c); grid[r][c] = String((grid[r0] || [])[c] || ''); }
+  return true;
+}
+function rowFill(t) { const [a, b] = t.range(); if (fillDown(a, b, 0, roles().length - 1)) { t.changed(); status('下へ埋めました', 3000); } }
+async function openRowMenu(t, x, y) {
+  const [a, b] = t.range(), n = b - a + 1, has = !!clipRows(await api().read_text()), u = ustack();
+  showCtxMenu(x, y, [
+    { label: n + ' 行を選択中', off: true, head: true }, '-',
+    { label: 'コピー', run: () => rowCopy(t, false) },
+    { label: '切り取り', run: () => rowCopy(t, true) },
+    { label: '貼り付け（上書き）', off: !has, run: () => rowPaste(t, false) },
+    { label: '挿入して貼り付け', off: !has, run: () => rowPaste(t, true) }, '-',
+    { label: '行を挿入', run: () => rowInsert(t) },
+    { label: '行を複製', run: () => rowDuplicate(t) },
+    { label: '行を削除', run: () => rowDelete(t) }, '-',
+    { label: '上へ移動', key: 'Alt+↑', off: a === 0, run: () => rowMove(t, -1) },
+    { label: '下へ移動', key: 'Alt+↓', run: () => rowMove(t, 1) },
+    { label: n > 1 ? '先頭の行を下へ複写' : '上の行と同じにする', key: 'Ctrl+D', off: n === 1 && a === 0, run: () => rowFill(t) }, '-',
+    { label: '元に戻す', key: 'Ctrl+Z', off: !u.undo.length, run: () => undoStep(-1) },
+    { label: 'やり直す', key: 'Ctrl+Y', off: !u.redo.length, run: () => undoStep(1) },
+  ]);
+}
+gridEl.addEventListener('mousedown', e => { const th = e.target.closest && e.target.closest('th.rn.pick'); if (th && e.button === 0) rowDragFrom = Number(th.parentElement.dataset.r); });
+gridEl.addEventListener('mouseover', e => {
+  const th = e.target.closest && e.target.closest('th.rn.pick');
+  if (!th || rowDragFrom === null || !(e.buttons & 1)) return;
+  const r = Number(th.parentElement.dataset.r);
+  if (r !== rowDragFrom || gridRowTo !== null) selectGridRows(rowDragFrom, r);
+});
+document.addEventListener('mouseup', () => { rowDragFrom = null; cellDrag = null; });
+gridEl.addEventListener('click', e => {
+  const th = e.target.closest && e.target.closest('th.rn.pick'); if (!th) return;
+  const r = Number(th.parentElement.dataset.r);
+  if (e.shiftKey && gridRowMark !== null) selectGridRows(gridRowMark, r); else selectGridRows(r, r);
+});
+
+// ---- セルの範囲選択（ドラッグ・Shift+クリック。Ctrl+C / X / V / D・Delete）
+function cellRect() { if (!cellSel) return null; return { r0: Math.min(cellSel.r0, cellSel.r1), r1: Math.max(cellSel.r0, cellSel.r1), c0: Math.min(cellSel.c0, cellSel.c1), c1: Math.max(cellSel.c0, cellSel.c1) }; }
+function paintCellSel() {
+  gridEl.querySelectorAll('td.rsel').forEach(td => td.classList.remove('rsel'));
+  gridEl.classList.toggle('ranging', !!cellSel);
+  const q = cellRect(); if (!q) return;
+  for (let r = q.r0; r <= q.r1; r++) for (let c = q.c0; c <= q.c1; c++) { const el = gridEl.querySelector('input[data-r="' + r + '"][data-c="' + c + '"]'); if (el) el.parentElement.classList.add('rsel'); }
+}
+function setCellSel(s) { cellSel = s; if (s) { gridRowMark = null; gridRowTo = null; paintRowMark(); } paintCellSel(); }
+function cellOf(el) { return el && el.classList && el.classList.contains('gc') && el.closest('#grid') ? { r: Number(el.dataset.r), c: Number(el.dataset.c) } : null; }
+function enterRangeFocus() {
+  const sel = window.getSelection && window.getSelection(); if (sel) sel.removeAllRanges();
+  if (document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('gc')) document.activeElement.blur();
+  gridWrap.focus({ preventScroll: true });
+}
+gridEl.addEventListener('mousedown', e => {
+  const cell = cellOf(e.target); if (!cell || e.button !== 0) return;
+  if (e.shiftKey && (gridFocus.r !== cell.r || gridFocus.c !== cell.c)) {
+    e.preventDefault();
+    setCellSel({ r0: cellSel ? cellSel.r0 : gridFocus.r, c0: cellSel ? cellSel.c0 : gridFocus.c, r1: cell.r, c1: cell.c });
+    enterRangeFocus(); return;
+  }
+  if (cellSel) setCellSel(null);
+  cellDrag = cell;
+});
+document.addEventListener('mousemove', e => {
+  if (!cellDrag || !(e.buttons & 1)) return;
+  const cell = cellOf(document.elementFromPoint(e.clientX, e.clientY)); if (!cell) return;
+  if (!cellSel && cell.r === cellDrag.r && cell.c === cellDrag.c) return;
+  setCellSel({ r0: cellDrag.r, c0: cellDrag.c, r1: cell.r, c1: cell.c }); enterRangeFocus();
+});
+function cellRectText() { const q = cellRect(), out = []; for (let r = q.r0; r <= q.r1; r++) { const row = []; for (let c = q.c0; c <= q.c1; c++) row.push(cellText((grid[r] || [])[c])); out.push(row.join('\t')); } return out.join('\n'); }
+function cellClear() { const q = cellRect(); for (let r = q.r0; r <= q.r1; r++) for (let c = q.c0; c <= q.c1; c++) if (grid[r] && grid[r][c] !== undefined) grid[r][c] = ''; renderGrid(); syncGrid(); gridWrap.focus({ preventScroll: true }); }
+async function cellCopy(cut) {
+  const q = cellRect(), n = (q.r1 - q.r0 + 1) * (q.c1 - q.c0 + 1);
+  if (!(await api().copy_text(cellRectText()))) { status('コピーできませんでした', 4000); return; }
+  if (cut) cellClear();
+  status((cut ? '切り取りました: ' : 'コピーしました: ') + n + ' セル（Excel などにも貼り付けられます）', 4000);
+}
+async function cellPaste() {
+  const q = cellRect(), rows0 = clipRows(await api().read_text());
+  if (!rows0) { status('貼り付けるものが、クリップボードにありません', 4000); return; }
+  const n = roles().length, rows = rows0.length === 1 && rows0[0].length === 1 ? rows0 : clipCols(rows0);
+  const one = rows.length === 1 && rows[0].length === 1;
+  if (one && (q.r1 > q.r0 || q.c1 > q.c0)) { for (let r = q.r0; r <= q.r1; r++) for (let c = q.c0; c <= q.c1; c++) { ensureGrid(r, c); grid[r][c] = String(rows[0][0]); } }
+  else {
+    rows.forEach((row, i) => row.forEach((v, j) => { if (q.c0 + j < n) { ensureGrid(q.r0 + i, q.c0 + j); grid[q.r0 + i][q.c0 + j] = String(v); } }));
+    cellSel = { r0: q.r0, c0: q.c0, r1: q.r0 + rows.length - 1, c1: Math.min(n - 1, q.c0 + Math.max(...rows.map(r => r.length)) - 1) };
+  }
+  renderGrid(); syncGrid(); paintCellSel(); gridWrap.focus({ preventScroll: true }); status('貼り付けました', 3000);
+}
+function cellFill() { const q = cellRect(); if (fillDown(q.r0, q.r1, q.c0, q.c1)) { renderGrid(); syncGrid(); paintCellSel(); gridWrap.focus({ preventScroll: true }); status('下へ埋めました', 3000); } }
+gridWrap.addEventListener('keydown', e => {
+  if (e.target !== gridWrap || e.isComposing) return;
+  const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if (cellSel) {
+    if (mod && k === 'c') { e.preventDefault(); cellCopy(false); }
+    else if (mod && k === 'x') { e.preventDefault(); cellCopy(true); }
+    else if (mod && k === 'v') { e.preventDefault(); cellPaste(); }
+    else if (mod && k === 'd') { e.preventDefault(); cellFill(); }
+    else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); cellClear(); }
+    else if (e.key === 'Escape' || e.key === 'Enter' || e.key.startsWith('Arrow')) { e.preventDefault(); const c = cellSel; setCellSel(null); focusCell(c.r0, c.c0); }
+  } else if (rowRange()) {
+    if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); rowMove(rowTable, e.key === 'ArrowUp' ? -1 : 1); }
+    else if (mod && k === 'c') { e.preventDefault(); rowCopy(rowTable, false); }
+    else if (mod && k === 'x') { e.preventDefault(); rowCopy(rowTable, true); }
+    else if (mod && k === 'v') { e.preventDefault(); rowPaste(rowTable, false); }
+    else if (mod && k === 'd') { e.preventDefault(); rowFill(rowTable); }
+  }
+});
+gridEl.addEventListener('contextmenu', async e => {
+  const th = e.target.closest && e.target.closest('th.rn.pick');
+  if (th) {
+    e.preventDefault(); const r = Number(th.parentElement.dataset.r), c = rowRange();
+    if (!c || r < c[0] || r > c[1]) selectGridRows(r, r);
+    openRowMenu(rowTable, e.clientX, e.clientY); return;
+  }
+  const cell = cellOf(e.target);
+  if (cell) {
+    let q = cellRect();
+    if (!q || cell.r < q.r0 || cell.r > q.r1 || cell.c < q.c0 || cell.c > q.c1) { setCellSel({ r0: cell.r, c0: cell.c, r1: cell.r, c1: cell.c }); enterRangeFocus(); q = cellRect(); }
+    e.preventDefault();
+    const n = (q.r1 - q.r0 + 1) * (q.c1 - q.c0 + 1), has = !!clipRows(await api().read_text()), u = ustack();
+    showCtxMenu(e.clientX, e.clientY, [
+      { label: n + ' セルを選択中', off: true, head: true }, '-',
+      { label: 'コピー', key: 'Ctrl+C', run: () => cellCopy(false) },
+      { label: '切り取り', key: 'Ctrl+X', run: () => cellCopy(true) },
+      { label: '貼り付け', key: 'Ctrl+V', off: !has, run: cellPaste },
+      { label: '内容を消す', key: 'Delete', run: cellClear },
+      { label: q.r1 > q.r0 ? '先頭の行を下へ埋める' : '上のセルと同じにする', key: 'Ctrl+D', off: q.r1 === q.r0 && q.r0 === 0, run: cellFill }, '-',
+      { label: '元に戻す', key: 'Ctrl+Z', off: !u.undo.length, run: () => undoStep(-1) },
+      { label: 'やり直す', key: 'Ctrl+Y', off: !u.redo.length, run: () => undoStep(1) },
+    ]);
+  }
+});
+
+// ---- ボタン（表の上: 取り込み / 表の下: 編集）
+function curRow() { return gridFocus.r; }
+$('rowIns').onclick = () => { const r = rowRange() ? rowRange()[0] : curRow(); selectGridRows(r, r); rowInsert(rowTable); };
+$('rowDel').onclick = () => { const r = rowRange() ? rowRange()[0] : curRow(); selectGridRows(r, r); rowDelete(rowTable); };
+$('btnClear').onclick = () => { if (!grid.length) return; recordUndo(cur().txt); grid = []; renderGrid(); syncGrid(); };
+$('btnUndo').onclick = () => undoStep(-1);
+$('btnRedo').onclick = () => undoStep(1);
+$('btnCopyTable').onclick = async () => { await api().copy_text(rowsToText(grid)); status('表をコピーしました（Excel に貼り付けられます）', 3000); };
+$('btnSample').onclick = () => {
+  const s = SAMPLES[kind]; recordUndo(cur().txt);
+  cur().hasHeader = true; $('hasHeader').checked = true;
+  setText(rowsToText([s.names].concat(s.rows))); refresh();
+};
+$('hasHeader').onchange = () => { cur().hasHeader = $('hasHeader').checked; applyHeaderClass(); refresh(); };
+
+// ---- 図の種類
 async function boot() {
   for (let i = 0; i < 100 && !api(); i++) await new Promise(r => setTimeout(r, 50));
   const info = await api().get_kinds();
-  SCHEMES = info.schemes; SAMPLES = info.samples;
-  COMMON_OPTS[1].choices = [['', '（既定）']].concat(SCHEMES.map(s => [s, s]));
+  SAMPLES = info.samples;
   info.kinds.forEach(k => { KINDS[k.key] = k; });
-  for (const k of Object.keys(KINDS)) {
-    const smp = SAMPLES[k];
-    store[k] = { names: smp.names.slice(), grid: deep(smp.rows), opts: deep(KINDS[k].opts), undo: [], redo: [] };
-  }
+  $('theme').innerHTML = THEMES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+  for (const k of Object.keys(KINDS)) { const s = SAMPLES[k]; store[k] = { txt: rowsToText([s.names].concat(s.rows)), hasHeader: true, opts: deep(KINDS[k].opts) }; }
   buildTabs();
   await loadVega();
   const prefs = await api().get_prefs();
+  if (THEMES.some(t => t[0] === prefs.theme)) $('theme').value = prefs.theme;
   selectKind(KINDS[prefs.kind] ? prefs.kind : 'bar');
 }
 async function loadVega() {
-  for (const n of ['vega', 'vega-lite', 'vega-embed']) {
-    const s = document.createElement('script'); s.textContent = await api().get_vendor(n); document.head.appendChild(s);
-  }
+  for (const n of ['vega', 'vega-lite', 'vega-embed']) { const s = document.createElement('script'); s.textContent = await api().get_vendor(n); document.head.appendChild(s); }
   $('vlver').textContent = 'Vega-Lite ' + (window.vegaLite && vegaLite.version ? vegaLite.version : '');
 }
 function buildTabs() {
   $('tabs').innerHTML = '';
-  for (const k of Object.keys(KINDS)) {
-    const b = document.createElement('button'); b.className = 'tab'; b.dataset.k = k; b.textContent = KINDS[k].label;
-    b.onclick = () => selectKind(k);
-    $('tabs').appendChild(b);
-  }
+  for (const k of Object.keys(KINDS)) { const b = document.createElement('button'); b.className = 'tab'; b.dataset.k = k; b.textContent = KINDS[k].label; b.onclick = () => selectKind(k); $('tabs').appendChild(b); }
 }
 function selectKind(k) {
-  kind = k;
+  kind = k; kindShown = true;
   document.querySelectorAll('#tabs .tab').forEach(b => b.classList.toggle('on', b.dataset.k === k));
   $('kTitle').textContent = KINDS[k].label; $('kHint').textContent = HINTS[k] || '';
   try { api().set_prefs({ kind: k }); } catch (e) { }
-  renderGrid(); renderOpts(); refresh();
+  clearGridMark(); cellSel = null; gridFocus = { r: 0, c: 0 };
+  $('hasHeader').checked = cur().hasHeader;
+  textToGrid(cur().txt); renderGrid(); renderOpts(); refresh();
 }
-
-// ---- 表（見出し＋データ）
-function roles() { return KINDS[kind].roles; }
-function renderGrid() {
-  const t = $('grid'), s = st(), R = roles();
-  const rowsN = Math.max(s.grid.length, ROWS_MIN);
-  let h = '<thead><tr><th class="rn"></th>' + R.map((r, i) => `<th><input data-h="${i}" value="${esc(s.names[i] || '')}" placeholder="${esc(r.label)}" title="この列の名前（軸や凡例の題になります）。空なら「${esc(r.label)}」"><span class="role">${esc(r.label)}${r.required ? '' : '（省略可）'}</span></th>`).join('') + '</tr></thead><tbody>';
-  for (let ri = 0; ri < rowsN; ri++) {
-    const row = s.grid[ri] || [];
-    h += `<tr><th class="rn" data-rn="${ri}">${ri + 1}</th>` + R.map((r, ci) => `<td><input data-r="${ri}" data-c="${ci}" value="${esc(row[ci] || '')}"></td>`).join('') + '</tr>';
-  }
-  t.innerHTML = h + '</tbody>';
-}
-function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
-function snapshot() { const s = st(); return JSON.stringify({ n: s.names, g: s.grid }); }
-function record(prev) {
-  const s = st(); const now = snapshot();
-  if (prev === now) return;
-  s.undo.push(prev); if (s.undo.length > 200) s.undo.shift(); s.redo = [];
-}
-function restore(snap) { const o = JSON.parse(snap), s = st(); s.names = o.n; s.grid = o.g; renderGrid(); refresh(); }
-function undo(dir) {
-  const s = st(), from = dir < 0 ? s.undo : s.redo, to = dir < 0 ? s.redo : s.undo;
-  if (!from.length) return;
-  to.push(snapshot()); restore(from.pop());
-}
-let typing = null;
-$('grid').addEventListener('input', e => {
-  const i = e.target, s = st();
-  if (typing === null) typing = snapshot();
-  clearTimeout(typing && typing._t);
-  if (i.dataset.h !== undefined) s.names[+i.dataset.h] = i.value;
-  else { const r = +i.dataset.r, c = +i.dataset.c; while (s.grid.length <= r) s.grid.push([]); s.grid[r][c] = i.value; }
-  const prev = typing; setTimeout(() => { if (typing === prev) { record(prev); typing = null; } }, 1200);
-  refresh();
-});
-$('grid').addEventListener('keydown', e => {
-  const i = e.target; if (i.tagName !== 'INPUT' || e.isComposing) return;
-  const hr = i.dataset.h !== undefined, r = hr ? -1 : +i.dataset.r, c = hr ? +i.dataset.h : +i.dataset.c;
-  const go = (rr, cc) => { const q = rr < 0 ? $('grid').querySelector(`input[data-h="${cc}"]`) : $('grid').querySelector(`input[data-r="${rr}"][data-c="${cc}"]`); if (q) { q.focus(); q.select(); e.preventDefault(); } };
-  const n = roles().length;
-  if (e.key === 'Enter') go(e.shiftKey ? r - 1 : r + 1, c);
-  else if (e.key === 'ArrowDown') go(r + 1, c);
-  else if (e.key === 'ArrowUp') go(r - 1, c);
-  else if (e.key === 'ArrowLeft' && i.selectionStart === 0 && i.selectionEnd === 0 && c > 0) go(r, c - 1);
-  else if (e.key === 'ArrowRight' && i.selectionStart === i.value.length && c < n - 1) go(r, c + 1);
-});
-$('grid').addEventListener('paste', async e => {
-  const t = (e.clipboardData && e.clipboardData.getData('text')) || '';
-  if (!t || (t.indexOf('\t') < 0 && t.indexOf('\n') < 0)) return;       // 1 つのセルの文字は、そのまま貼る
-  e.preventDefault();
-  const i = e.target; if (i.tagName !== 'INPUT') return;
-  const prev = snapshot(), s = st();
-  const rows = t.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n').map(l => l.split('\t'));
-  const hr = i.dataset.h !== undefined, r0 = hr ? 0 : +i.dataset.r, c0 = hr ? +i.dataset.h : +i.dataset.c, n = roles().length;
-  rows.forEach((row, ri) => row.forEach((v, ci) => {
-    if (c0 + ci >= n) return;
-    while (s.grid.length <= r0 + ri) s.grid.push([]);
-    s.grid[r0 + ri][c0 + ci] = v.trim();
-  }));
-  record(prev); renderGrid(); refresh(); status('貼り付けました（' + rows.length + ' 行）', 3000);
-});
-$('grid').addEventListener('focusin', e => { const r = e.target.dataset.r; document.querySelectorAll('#grid th.rn').forEach(h => h.classList.toggle('sel', h.dataset.rn === r)); });
-function curRow() { const a = document.activeElement; return a && a.dataset && a.dataset.r !== undefined ? +a.dataset.r : st().grid.length - 1; }
-$('rowIns').onclick = () => { const prev = snapshot(), r = curRow(); st().grid.splice(r, 0, []); record(prev); renderGrid(); refresh(); };
-$('rowDel').onclick = () => { const prev = snapshot(), r = curRow(); st().grid.splice(r, 1); record(prev); renderGrid(); refresh(); };
-$('btnClear').onclick = () => { const prev = snapshot(); st().grid = []; record(prev); renderGrid(); refresh(); };
-$('btnSample').onclick = () => { const prev = snapshot(), smp = SAMPLES[kind]; st().names = smp.names.slice(); st().grid = deep(smp.rows); record(prev); renderGrid(); refresh(); };
-$('btnUndo').onclick = () => undo(-1);
-$('btnRedo').onclick = () => undo(1);
-document.addEventListener('keydown', e => {
-  if (!(e.ctrlKey || e.metaKey) || $('importDlg').open) return;
-  if (e.key === 'z' && !e.shiftKey) { if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#grid')) { e.preventDefault(); undo(-1); } }
-  else if (e.key === 'y' || (e.key === 'z' && e.shiftKey)) { if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#grid')) { e.preventDefault(); undo(1); } }
-}, true);
-
-// ---- 設定
 function renderOpts() {
-  const defs = OPT_DEFS[kind].concat(COMMON_OPTS), o = st().opts, box = $('opts');
+  const defs = OPT_DEFS[kind].concat([{ k: 'title', label: '表題', type: 'text' }]), o = cur().opts, box = $('opts');
   box.innerHTML = '';
   for (const d of defs) {
-    const l = document.createElement('label'); l.className = 'k'; l.textContent = d.label;
+    const l = document.createElement('label'); l.className = 'row' + (d.type === 'check' ? ' chk' : '');
+    const k = document.createElement('span'); k.className = 'k'; k.textContent = d.label;
     let c;
     if (d.type === 'select') { c = document.createElement('select'); d.choices.forEach(([v, t]) => { const op = document.createElement('option'); op.value = v; op.textContent = t; c.appendChild(op); }); c.value = o[d.k] === undefined ? d.choices[0][0] : o[d.k]; }
     else if (d.type === 'check') { c = document.createElement('input'); c.type = 'checkbox'; c.checked = !!o[d.k]; }
-    else { c = document.createElement('input'); c.type = d.type === 'number' ? 'number' : 'text'; c.value = o[d.k] === undefined ? '' : o[d.k]; if (d.type === 'number') { c.min = 2; c.max = 100; } }
+    else { c = document.createElement('input'); c.type = d.type === 'number' ? 'number' : 'text'; c.value = o[d.k] === undefined ? '' : o[d.k]; if (d.type === 'number') { c.min = 2; c.max = 100; } else c.placeholder = '（なくてもよい）'; }
     c.id = 'opt_' + d.k;
     c.addEventListener(d.type === 'text' || d.type === 'number' ? 'input' : 'change', () => { o[d.k] = d.type === 'check' ? c.checked : (d.type === 'number' ? (c.value === '' ? undefined : +c.value) : c.value); refresh(); });
-    box.appendChild(l); box.appendChild(c);
+    if (d.type === 'check') { l.appendChild(c); l.appendChild(k); } else { l.appendChild(k); l.appendChild(c); }
+    box.appendChild(l);
   }
 }
 
-// ---- 描画
+// ---- 描画（入力 → Vega-Lite の仕様 → コード欄 → 図）
+const themeCache = {};
+async function themeConfig(name) {         // テーマの設定（config・背景）。同梱のテーマを、いったん描いて取り出す
+  if (!name) return null;
+  if (themeCache[name]) return themeCache[name];
+  const d = document.createElement('div'); d.style.cssText = 'position:absolute;left:-9999px;width:50px;height:50px';
+  document.body.appendChild(d);
+  try {
+    const r = await vegaEmbed(d, { data: { values: [{ a: 1 }] }, mark: 'bar', encoding: { x: { field: 'a', type: 'quantitative' } } }, { theme: name, actions: false, renderer: 'svg' });
+    const out = { config: r.vgSpec.config || {}, background: r.vgSpec.background };
+    r.view.finalize(); themeCache[name] = out; return out;
+  } finally { d.remove(); }
+}
+async function withTheme(spec) {
+  const t = await themeConfig($('theme').value); if (!t) return spec;
+  const s = deep(spec); s.config = Object.assign({}, t.config, s.config || {}); if (t.background && !s.background) s.background = t.background;
+  return s;
+}
 let timer = null, seq = 0;
 function refresh() { clearTimeout(timer); timer = setTimeout(draw, 200); }
+function tableParts() {
+  const rows = grid.filter(r => r.some(v => v && String(v).trim() !== '')), hdr = cur().hasHeader && rows.length ? rows[0] : [];
+  return { names: hdr.map(v => String(v || '')), rows: cur().hasHeader ? rows.slice(1) : rows };
+}
 async function draw() {
-  const my = ++seq, s = st();
-  const rows = s.grid.filter(r => r.some(v => v && String(v).trim() !== ''));
-  const res = await api().build(kind, s.names, rows, s.opts);
+  const my = ++seq, p = tableParts();
+  const res = await api().build(kind, p.names, p.rows, cur().opts);
   if (my !== seq) return;
   $('warns').innerHTML = (res.warnings || []).map(w => `<div class="w">${esc(w)}</div>`).join('');
-  $('perr').textContent = '';
-  if (!res.spec) {
-    lastSpec = null; $('spec').value = ''; if (view) { view.finalize(); view = null; } $('chart').innerHTML = '';
-    $('empty').style.display = ''; $('empty').textContent = res.error || '左の表に値を入れると、ここにグラフが出ます。'; setSave(false); return;
-  }
-  $('empty').style.display = 'none';
-  lastSpec = res.spec; $('spec').value = JSON.stringify(res.spec, null, 2); setSave(true);
+  if (!res.spec) { lastSpec = null; $('code').value = ''; clearChart(res.error || '左の表に値を入れると、ここにグラフが出ます。'); return; }
+  const spec = await withTheme(res.spec);
+  if (my !== seq) return;
+  $('code').value = JSON.stringify(spec, null, 2);
+  await render(spec, my);
+}
+function clearChart(msg) { if (view) { view.finalize(); view = null; } lastSpec = null; $('chart').innerHTML = ''; $('perr').textContent = ''; $('empty').style.display = ''; $('empty').textContent = msg; setSave(false); }
+async function render(spec, my) {
+  $('empty').style.display = 'none'; $('perr').textContent = '';
   try {
     if (view) { view.finalize(); view = null; }
-    const r = await vegaEmbed('#chart', res.spec, { actions: false, renderer: 'svg', mode: 'vega-lite', config: { font: 'Yu Gothic UI, Meiryo UI, sans-serif' } });
-    if (my !== seq) { r.view.finalize(); return; }
-    view = r.view;
-  } catch (e) { $('perr').textContent = '描画できませんでした: ' + (e.message || e); setSave(false); }
+    const r = await vegaEmbed('#chart', spec, { actions: false, renderer: 'svg', mode: 'vega-lite' });
+    if (my !== undefined && my !== seq) { r.view.finalize(); return; }
+    view = r.view; lastSpec = spec; setSave(true);
+  } catch (e) { lastSpec = null; setSave(false); $('perr').textContent = '描画できませんでした: ' + (e.message || e); }
 }
-function setSave(on) { ['btnPng', 'btnSvg', 'btnJson', 'btnCopyJson'].forEach(i => { $(i).disabled = !on; }); }
+$('code').addEventListener('input', () => {                 // コード欄の修正を、そのまま描く（入力を変えると上書きされる）
+  clearTimeout(timer);
+  let spec; try { spec = JSON.parse($('code').value); } catch (e) { $('perr').textContent = 'JSON として読めません: ' + e.message; return; }
+  seq++; render(spec);
+});
+$('theme').onchange = () => { try { api().set_prefs({ theme: $('theme').value }); } catch (e) { } refresh(); };
+function setSave(on) { ['btnCopy', 'btnCopyMd', 'btnSaveJson', 'btnSaveMd', 'btnSaveSvg', 'btnSavePng'].forEach(i => { $(i).disabled = !on; }); }
 function fname(ext) { return 'chart_' + kind + '.' + ext; }
-$('btnPng').onclick = async () => {
-  if (!view) return;
-  const url = await view.toImageURL('png', +$('pngScale').value);
-  const r = await api().save_bytes('png', fname('png'), url.split(',')[1]);
-  status(r.error || (r.path ? '保存しました: ' + r.path : ''), 5000);
+const codeText = () => $('code').value;
+const mdText = () => '```vega-lite\n' + codeText().replace(/\s+$/, '') + '\n```\n';
+function saved(r) { status(r.error || (r.path ? '保存しました: ' + r.path : ''), 5000); }
+$('btnCopy').onclick = async () => { await api().copy_text(codeText()); status('コードをコピーしました', 3000); };
+$('btnCopyMd').onclick = async () => { await api().copy_text(mdText()); status('Markdown 用にコピーしました（```vega-lite で囲んであります）', 3000); };
+$('btnSaveJson').onclick = async () => saved(await api().save_text('json', fname('json'), codeText()));
+$('btnSaveMd').onclick = async () => saved(await api().save_text('md', fname('md'), mdText()));
+$('btnSaveSvg').onclick = async () => { if (view) saved(await api().save_text('svg', fname('svg'), await view.toSVG())); };
+$('btnSavePng').onclick = async () => { if (!view) return; const url = await view.toImageURL('png', +$('pngScale').value); saved(await api().save_bytes('png', fname('png'), url.split(',')[1])); };
+
+// ---- 入力の保存・読み込み（JSON）
+$('btnSaveInput').onclick = async () => {
+  const data = { format: 'HandyChart-input', version: 1, kind, text: cur().txt, hasHeader: cur().hasHeader, opts: cur().opts };
+  saved(await api().save_text('json', 'chart_input_' + kind + '.json', JSON.stringify(data, null, 2)));
 };
-$('btnSvg').onclick = async () => { if (!view) return; const r = await api().save_text('svg', fname('svg'), await view.toSVG()); status(r.error || (r.path ? '保存しました: ' + r.path : ''), 5000); };
-$('btnJson').onclick = async () => { if (!lastSpec) return; const r = await api().save_text('json', fname('json'), JSON.stringify(lastSpec, null, 2)); status(r.error || (r.path ? '保存しました: ' + r.path : ''), 5000); };
-$('btnCopyJson').onclick = async () => { if (!lastSpec) return; await api().copy_text(JSON.stringify(lastSpec, null, 2)); status('Vega-Lite の JSON をコピーしました', 3000); };
+$('btnLoadInput').onclick = async () => {
+  const r = await api().open_input();
+  if (r.error) { status(r.error, 6000); return; }
+  if (!r.path) return;
+  const d = r.data;
+  if (!KINDS[d.kind]) { status('知らない種類のデータです: ' + d.kind, 6000); return; }
+  store[d.kind] = { txt: d.text || '', hasHeader: d.hasHeader !== false, opts: Object.assign(deep(KINDS[d.kind].opts), d.opts || {}) };
+  undoStacks[d.kind] = { undo: [], redo: [], key: null, at: 0 };
+  selectKind(d.kind); status('読み込みました: ' + r.path, 5000);
+};
 
 // ---- 取り込み（CSV ファイル・貼り付け）: 列を選んで、表へ入れる
-let imp = { text: '', info: null };
+let imp = { text: '', info: null, t: null };
 function openImport(text, title, paste) {
-  imp.text = text || '';
-  $('impTitle').textContent = title; $('impPasteBox').hidden = !paste; $('ptext').value = paste ? '' : '';
+  imp = { text: text || '', info: null, t: null };
+  $('impTitle').textContent = title; $('impPasteBox').hidden = !paste; $('ptext').value = '';
   $('importDlg').showModal();
   if (paste) { $('ptext').focus(); api().read_text().then(t => { if (t && !$('ptext').value) { $('ptext').value = t; analyzeImport(t); } }); }
   else analyzeImport(text);
 }
-async function analyzeImport(text) {
-  imp.text = text;
-  const info = await api().analyze(text); imp.info = info;
-  $('impHeader').checked = info.has_header;
-  renderMap();
-}
+async function analyzeImport(text) { imp.text = text; imp.info = await api().analyze(text); $('impHeader').checked = imp.info.has_header; renderMap(); }
 async function renderMap() {
   const info = imp.info, box = $('impMap'); box.innerHTML = '';
   if (!info || !info.ncols) { $('impInfo').textContent = '表を読み取れませんでした。'; $('impOk').disabled = true; $('sampleTbl').innerHTML = ''; return; }
-  const hdr = $('impHeader').checked;
-  const t = await api().table_rows(imp.text, hdr); imp.t = t;
-  const names = t.names, n = names.length, types = info.types;
+  const t = await api().table_rows(imp.text, $('impHeader').checked); imp.t = t;
+  const names = t.names, n = names.length, types = info.types, used = new Set();
   $('impInfo').textContent = `${t.rows.length} 行・${n} 列を読み取りました。`;
-  const used = new Set();
   roles().forEach((r, ri) => {
     const sel = document.createElement('select'); sel.dataset.ri = ri;
     sel.innerHTML = (r.required ? '' : '<option value="-1">（使わない）</option>') + names.map((nm, i) => `<option value="${i}">${esc(nm || ('列' + (i + 1)))}（${({ quantitative: '数', temporal: '日付', nominal: 'ことば' })[types[i]] || ''}）</option>`).join('');
     const want = r.type === 'num' ? 'quantitative' : (r.type === 'cat' ? 'nominal' : null);
     let pick = -1;
-    for (let i = 0; i < n; i++) { if (used.has(i)) continue; if (!want || types[i] === want || (want === 'nominal' && types[i] === 'temporal' && false)) { pick = i; break; } }
+    for (let i = 0; i < n; i++) { if (!used.has(i) && (!want || types[i] === want)) { pick = i; break; } }
     if (pick < 0 && r.required) for (let i = 0; i < n; i++) if (!used.has(i)) { pick = i; break; }
-    if (r.type === 'any' && pick >= 0 && !used.has(pick)) { /* 日付・数・ことば、どれでもよい */ }
     if (pick >= 0) used.add(pick);
     sel.value = String(pick >= 0 ? pick : (r.required ? 0 : -1));
     const lab = document.createElement('div'); lab.textContent = r.label + (r.required ? '' : '（省略可）');
     box.appendChild(lab); box.appendChild(sel);
   });
-  box.className = ''; [...box.children].forEach((c, i) => { });
-  box.style.display = 'grid'; box.style.gridTemplateColumns = '110px 1fr'; box.style.gap = '6px 10px'; box.style.alignItems = 'center';
   $('impOk').disabled = false;
   $('sampleTbl').innerHTML = '<tr>' + names.map(x => `<th>${esc(x)}</th>`).join('') + '</tr>' + t.rows.slice(0, 5).map(r => '<tr>' + names.map((_, i) => `<td>${esc(r[i] || '')}</td>`).join('') + '</tr>').join('');
 }
@@ -357,11 +721,12 @@ $('ptext').addEventListener('input', () => analyzeImport($('ptext').value));
 $('impCancel').onclick = () => $('importDlg').close();
 $('impOk').onclick = () => {
   const t = imp.t; if (!t) return;
-  const sel = [...$('impMap').querySelectorAll('select')].map(s => +s.value);
-  const prev = snapshot(), s = st();
-  s.names = sel.map(i => (i >= 0 ? t.names[i] : ''));
-  s.grid = t.rows.map(r => sel.map(i => (i >= 0 ? (r[i] || '') : '')));
-  record(prev); renderGrid(); refresh();
+  const sel = [...$('impMap').querySelectorAll('select')].map(s => +s.value), hdr = $('impHeader').checked;
+  recordUndo(cur().txt);
+  const body = t.rows.map(r => sel.map(i => (i >= 0 ? (r[i] || '') : '')));
+  const head = sel.map(i => (i >= 0 ? t.names[i] : ''));
+  cur().hasHeader = hdr; $('hasHeader').checked = hdr;
+  setText(rowsToText(hdr ? [head].concat(body) : body)); refresh();
   $('importDlg').close(); status(`${t.rows.length} 行を取り込みました`, 4000);
 };
 $('btnCsv').onclick = async () => {
@@ -371,8 +736,6 @@ $('btnCsv').onclick = async () => {
   openImport(r.text, r.name + '（' + r.encoding + '）を取り込む', false);
 };
 $('btnPaste').onclick = () => openImport('', '貼り付けた表を取り込む', true);
-
-// ---- ファイルのドロップ（CSV）
 let dragN = 0;
 window.addEventListener('dragenter', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { dragN++; $('drop').style.display = 'flex'; } });
 window.addEventListener('dragleave', () => { dragN = Math.max(0, dragN - 1); if (!dragN) $('drop').style.display = 'none'; });
@@ -385,6 +748,16 @@ window.addEventListener('drop', async e => {
   let text; try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (_) { text = new TextDecoder('shift_jis').decode(buf); }
   openImport(text.replace(/^﻿/, ''), f.name + ' を取り込む', false);
 });
+
+// ---- 入力欄とグラフの境界をドラッグして、幅を変える
+(function () {
+  const sp = $('splitter'), left = $('left'); let drag = false;
+  sp.addEventListener('pointerdown', e => { drag = true; sp.classList.add('drag'); sp.setPointerCapture(e.pointerId); });
+  sp.addEventListener('pointermove', e => { if (drag) left.style.width = Math.max(300, Math.min(e.clientX, window.innerWidth - 360)) + 'px'; });
+  sp.addEventListener('pointerup', () => { drag = false; sp.classList.remove('drag'); });
+  sp.addEventListener('dblclick', () => { left.style.width = ''; });
+})();
+window.addEventListener('resize', () => { if (lastSpec && view) refresh(); });
 
 // ---- このアプリについて
 $('btnAbout').onclick = async () => { $('aNotices').textContent = await api().get_notices(); $('adlg').showModal(); };

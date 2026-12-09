@@ -94,3 +94,14 @@ def test_取り込みの見出し推測():
     h, body = app.table_rows("a;b\n1;2")
     assert h == ["a", "b"] and body == [["1", "2"]]
     assert app.table_rows("a;b\n1;2", None, False)[0] == ["列1", "列2"]
+
+
+def test_入力ファイルの読み取り():
+    import json
+    ok = json.dumps({"format": "HandyChart-input", "version": 1, "kind": "bar", "text": "a\tb\n1\t2"})
+    d, e = app.parse_project(ok)
+    assert e == "" and d["kind"] == "bar"
+    assert "JSON として読めません" in app.parse_project("{")[1]
+    assert "Handy Chart の入力データではありません" in app.parse_project('{"format": "other"}')[1]
+    assert "新しい版" in app.parse_project(json.dumps({"format": "HandyChart-input", "version": 9, "kind": "bar"}))[1]
+    assert "図の種類" in app.parse_project(json.dumps({"format": "HandyChart-input", "version": 1, "kind": "zzz"}))[1]

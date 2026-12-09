@@ -62,35 +62,75 @@ def drive():
         ok = drawn()
         err = js("document.getElementById('perr').textContent")
         check("%s: サンプルが描かれる（エラー無し）" % k, [ok, err], [True, ''])
-        check("%s: 仕様の JSON が出る" % k, js("JSON.parse(document.getElementById('spec').value).$schema.indexOf('vega-lite') > 0"), True)
+        check("%s: 仕様の JSON が出る" % k, js("JSON.parse(document.getElementById('code').value).$schema.indexOf('vega-lite') > 0"), True)
     tab('bar'); time.sleep(.5)
     # 設定が効く
     js("var o = document.getElementById('opt_orient'); o.value = 'h'; o.dispatchEvent(new Event('change')); null"); time.sleep(.8)
-    check("棒グラフ: 向きを横にすると、仕様が変わる", js("JSON.parse(document.getElementById('spec').value).layer[0].encoding.y.field"), 'c')
+    check("棒グラフ: 向きを横にすると、仕様が変わる", js("JSON.parse(document.getElementById('code').value).layer[0].encoding.y.field"), 'c')
     js("var o = document.getElementById('opt_title'); o.value = '月別売上'; o.dispatchEvent(new Event('input')); null"); time.sleep(.8)
     check("表題が図に出る", '月別売上' in js("document.getElementById('chart').textContent"), True)
-    # 表を編集する
-    js("var i = document.querySelector('#grid input[data-r=\"0\"][data-c=\"1\"]'); i.value = '999'; i.dispatchEvent(new Event('input', {bubbles: true})); null"); time.sleep(.8)
-    check("セルを直すと、仕様のデータに反映される", js("JSON.parse(document.getElementById('spec').value).data.values[0].v"), 999)
-    check("元に戻す（Ctrl+Z 相当）で戻る", [js("st().undo.length === 0"), ], [True])   # 入力の途中は、まとめて 1 回
-    time.sleep(1.4)
-    js("undo(-1); null"); time.sleep(.8)
-    check("元に戻すと、120 に戻る", js("JSON.parse(document.getElementById('spec').value).data.values[0].v"), 120)
-    # CSV の取り込み
+    # 表を編集する（1 行目は見出しなので、データは 1 行目から）
+    js("var i = document.querySelector('#grid input[data-r=\"1\"][data-c=\"1\"]'); i.value = '999'; i.dispatchEvent(new Event('input', {bubbles: true})); null"); time.sleep(.8)
+    check("セルを直すと、仕様のデータに反映される", js("JSON.parse(document.getElementById('code').value).data.values[0].v"), 999)
+    js("undoStep(-1); null"); time.sleep(.8)
+    check("元に戻すと、120 に戻る", js("JSON.parse(document.getElementById('code').value).data.values[0].v"), 120)
+    js("undoStep(1); null"); time.sleep(.5)
+    check("やり直すと、999", js("JSON.parse(document.getElementById('code').value).data.values[0].v"), 999)
+    js("undoStep(-1); null"); time.sleep(.5)
+    # 見出し行
+    js("var o = document.getElementById('opt_orient'); o.value = 'v'; o.dispatchEvent(new Event('change')); null"); time.sleep(.8)
+    check("1 行目は見出し: 見出しの文字が軸の題になる", js("JSON.parse(document.getElementById('code').value).layer[0].encoding.y.title"), '売上')
+    js("var h = document.getElementById('hasHeader'); h.checked = false; h.dispatchEvent(new Event('change')); null"); time.sleep(.8)
+    check("見出しにしないと、題は役割の名前になり、見出し行もデータになる", [js("JSON.parse(document.getElementById('code').value).layer[0].encoding.y.title"), js("JSON.parse(document.getElementById('code').value).data.values.length")], ['値', 6])
+    js("var h = document.getElementById('hasHeader'); h.checked = true; h.dispatchEvent(new Event('change')); null"); time.sleep(.5)
+    # 行の操作
+    js("selectGridRows(1, 2); rowDuplicate(rowTable); null"); time.sleep(.6)
+    check("行の複製: 選んだ 2 行が、すぐ下に複製される", [js("grid.length"), js("grid[3].join('|') === grid[1].join('|')")], [9, True])
+    js("undoStep(-1); null"); time.sleep(.4)
+    check("行の複製を、元に戻せる", js("grid.length"), 7)
+    js("selectGridRows(2, 2); rowMove(rowTable, -1); null"); time.sleep(.4)
+    check("行の移動: 上へ動く", js("grid[1][0]"), '2月')
+    js("undoStep(-1); selectGridRows(1, 1); rowDelete(rowTable); null"); time.sleep(.4)
+    check("行の削除", js("grid.length"), 6)
+    js("undoStep(-1); null"); time.sleep(.3)
+    js("selectGridRows(1, 1); rowInsert(rowTable); null"); time.sleep(.3)
+    check("行の挿入: 選んだ行の上に、空の行が入る", [js("grid.length"), js("grid[1].join('') === ''")], [8, True])
+    js("undoStep(-1); null"); time.sleep(.3)
+    # セルの範囲
+    js("setCellSel({r0: 1, c0: 0, r1: 2, c1: 1}); cellClear(); null"); time.sleep(.5)
+    check("セルの範囲を消せる", [js("grid[1][0] + grid[1][1] + grid[2][0]")], [''])
+    js("undoStep(-1); null"); time.sleep(.3)
+    check("範囲の消去を、元に戻せる", js("grid[1][0]"), '1月')
+    # 行の右クリックメニュー
+    js("document.querySelector('#grid tbody tr[data-r=\"1\"] th.rn').dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 90, clientY: 200})); null"); time.sleep(.8)
+    check("行番号の右クリックで、行のメニューが出る", js("[...document.querySelectorAll('#ctxMenu .it span:first-child')].map(e => e.textContent).filter(t => t.length < 9).slice(0, 12).join(',')"), '1 行を選択中,コピー,切り取り,挿入して貼り付け,行を挿入,行を複製,行を削除,上へ移動,下へ移動,元に戻す,やり直す')
+    js("hideCtxMenu(); null")
+    # テーマ
+    js("var t = document.getElementById('theme'); t.value = 'dark'; t.dispatchEvent(new Event('change')); null"); time.sleep(2)
+    check("テーマ: コードに config が書き込まれ、図に反映される", [js("'config' in JSON.parse(document.getElementById('code').value)"), drawn()], [True, True])
+    js("var t = document.getElementById('theme'); t.value = ''; t.dispatchEvent(new Event('change')); null"); time.sleep(1.2)
+    check("テーマを既定に戻すと、config が無くなる", js("'config' in JSON.parse(document.getElementById('code').value)"), False)
+    # Markdown
+    check("Markdown 用の文字は、```vega-lite で囲まれる", [js("mdText().startsWith('```vega-lite\\n')"), js("mdText().trimEnd().endsWith('```')")], [True, True])
+    # 入力の保存・読み込み（Python 側と同じ形で往復）
+    js("window.__d = {format: 'HandyChart-input', version: 1, kind: 'bar', text: cur().txt, hasHeader: cur().hasHeader, opts: cur().opts}; null")
+    check("入力のデータを、Python 側が読める", app.parse_project(json.dumps(json.loads(js("JSON.stringify(window.__d)"))))[1], '')
+    # CSV の取り込み（見出しあり）
     tab('pie'); time.sleep(.5)
-    js("openImport('部署,人数,メモ\\n営業,12,a\\n開発,20,b\\n総務,5,c', 'テスト', false); null"); time.sleep(1.2)
+    csv_text = "部署,人数,メモ\n営業,12,a\n開発,20,b\n総務,5,c"
+    js("openImport(%s, 'テスト', false); null" % json.dumps(csv_text, ensure_ascii=False)); time.sleep(1.2)
     check("取り込み: 列が読まれ、項目＝ことば・値＝数が既定で選ばれる", [js("document.getElementById('impInfo').textContent"), js("[...document.querySelectorAll('#impMap select')].map(s => s.value).join(',')")], ['3 行・3 列を読み取りました。', '0,1'])
     js("document.getElementById('impOk').click(); null"); time.sleep(1)
-    check("取り込み: 表に入り、見出しが軸の題になる", [js("st().names.join(',')"), js("st().grid.length"), '部署' in js("document.getElementById('chart').textContent")], ['部署,人数', 3, True])
+    check("取り込み: 見出し行つきで表に入る", [js("cur().txt"), js("cur().hasHeader"), '部署' in js("document.getElementById('chart').textContent")], ['部署\t人数\n営業\t12\n開発\t20\n総務\t5', True, True])
     # 数値でない行は警告
-    js("var i = document.querySelector('#grid input[data-r=\"0\"][data-c=\"1\"]'); i.value = 'あ'; i.dispatchEvent(new Event('input', {bubbles: true})); null"); time.sleep(.8)
+    js("var i = document.querySelector('#grid input[data-r=\"1\"][data-c=\"1\"]'); i.value = 'あ'; i.dispatchEvent(new Event('input', {bubbles: true})); null"); time.sleep(.8)
     check("数値でない行は、警告に出る", js("document.querySelectorAll('#warns .w').length"), 1)
     # PNG / SVG が作れる
     tab('line'); time.sleep(.5); drawn()
     js("window.__r = null; (async () => { window.__r = [(await view.toImageURL('png', 2)).startsWith('data:image/png'), (await view.toSVG()).startsWith('<svg')]; })(); null")
     wait("window.__r !== null", 15)
     check("PNG と SVG を作れる", js("window.__r"), [True, True])
-    check("起動時の保存ボタンは押せる", js("document.getElementById('btnPng').disabled"), False)
+    check("保存ボタンは押せる", [js("document.getElementById('"+i+"').disabled") for i in ('btnCopy','btnCopyMd','btnSaveJson','btnSaveMd','btnSaveSvg','btnSavePng')], [False]*6)
     print('RESULT %d / %d' % (sum(results), len(results)), flush=True)
     w.destroy()
 
