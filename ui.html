@@ -106,8 +106,7 @@ dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1
     <div class="inhead"><h2 id="kTitle"></h2><span class="grow"></span><button id="btnSaveInput" title="いまの入力（表・設定）を、ファイル（JSON）に保存します">入力を保存</button><button id="btnLoadInput" title="保存した入力のファイルを読み込みます（図の種類も、そのファイルのものに切り替わります）">入力を読み込む</button></div>
     <p class="hint" id="kHint"></p>
     <div class="bar">
-      <button id="btnCsv" class="primary" title="CSV・TSV・テキストのファイルを読み込みます（この画面へドラッグしても読み込めます）">CSV を開く…</button>
-      <button id="btnUrl" title="ネット上の CSV を、URL のまま図のデータにします（コードに url が入るので、Markdown に貼っても同じデータを読みます）">URL の CSV・JSON を使う…</button>
+      <button id="btnCsv" class="primary" title="CSV・JSON のファイル、または URL を読み込みます（ファイルは、この画面へドラッグしても読み込めます）">CSV / JSON を使う…</button>
       <button id="btnSample">サンプルを入れる</button>
       <button id="btnClear">表を空にする</button>
       <button id="btnCopyTable" title="列の名前（項目・値・系列など）を 1 行目につけて、表の全行をコピーします。Excel などに貼り付けられます">表をコピーする</button>
@@ -145,7 +144,7 @@ dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1
 
 <dialog id="importDlg">
   <h3 id="impTitle">表を取り込む</h3>
-  <div id="impUrlBox" hidden><p class="hint" style="margin:0 0 4px">CSV か JSON（レコードの配列）の URL（http:// か https://）を入れます。図のデータは URL のままで、表には取り込みません。CSV は、1 行目を列の名前（見出し）にします。</p><div style="display:flex;gap:6px"><input type="text" id="impUrl" style="flex:1" placeholder="https://…/data.csv" spellcheck="false"><button id="impFetch" class="primary">読み込む</button></div></div>
+  <div id="impUrlBox" hidden><p class="hint" style="margin:0 0 4px">ファイル（CSV・TSV・JSON）を選ぶと、表に取り込みます。URL（http:// か https://）を入れると、図のデータは URL のままで、表には取り込みません（CSV は 1 行目が列の名前、JSON はレコードの配列 <code>[{…}, {…}]</code>）。</p><div style="display:flex;gap:6px"><button id="impFile">ファイルを選ぶ…</button><input type="text" id="impUrl" style="flex:1" placeholder="または、URL（https://…/data.csv）" spellcheck="false"><button id="impFetch" class="primary">URL を読み込む</button></div></div>
   <div id="impPasteBox"><p class="hint" style="margin:0 0 4px">Excel などでコピーした表を、ここへ貼り付けてください。</p><textarea id="ptext" spellcheck="false"></textarea></div>
   <p class="hint" id="impInfo" style="margin:6px 0"></p>
   <label class="row chk"><input type="checkbox" id="impHeader"> 1 行目は見出し</label>
@@ -156,7 +155,7 @@ dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1
 </dialog>
 <dialog id="adlg">
   <h3>__APP_NAME__ v__APP_VERSION__</h3>
-  <p class="hint">表・CSV から、Vega-Lite のグラフを作ります。ふだんはネットワークに接続しません（「URL の CSV を使う」で指定したときだけ、その URL に接続します）。</p>
+  <p class="hint">表・CSV から、Vega-Lite のグラフを作ります。ふだんはネットワークに接続しません（「CSV / JSON を使う」で URL を指定したときだけ、その URL に接続します）。</p>
   <div id="aNotices"></div>
   <div class="btns"><button id="aClose" class="primary">閉じる</button></div>
 </dialog>
@@ -276,7 +275,7 @@ function ensureGrid(r, c) {
 }
 function clipCols(rows) {            // 列は、図の役割の数まで。多い分は捨てずに知らせる
   const n = colCap(), wide = Math.max(0, ...rows.map(r => r.length));
-  if (wide > n) status('列が多いため、先頭の ' + n + ' 列だけ貼りました（列を選んで取り込むときは「CSV を開く…」へ）', 6000);
+  if (wide > n) status('列が多いため、先頭の ' + n + ' 列だけ貼りました（列を選んで取り込むときは「CSV / JSON を使う…」へ）', 6000);
   return rows.map(r => r.slice(0, n));
 }
 
@@ -326,7 +325,7 @@ gridEl.addEventListener('paste', e => {
   const r0 = Number(el.dataset.r), c0 = Number(el.dataset.c), n = colCap();
   if (r0 === 0 && c0 === 0) grid = [];
   rows.forEach((row, i) => row.forEach((v, j) => { if (c0 + j < n) { ensureGrid(r0 + i, c0 + j); grid[r0 + i][c0 + j] = v; } }));
-  if (Math.max(...rows.map(r => r.length)) + c0 > n) status('列が多いため、入る分だけ貼りました（列を選んで取り込むときは「CSV を開く…」へ）', 6000);
+  if (Math.max(...rows.map(r => r.length)) + c0 > n) status('列が多いため、入る分だけ貼りました（列を選んで取り込むときは「CSV / JSON を使う…」へ）', 6000);
   renderGrid(); syncGrid(); focusCell(r0, c0);
 });
 gridEl.addEventListener('keydown', e => {
@@ -730,6 +729,8 @@ async function render(spec, my, fit) {      // fit: 画面では、枠いっぱ�
 }
 $('code').addEventListener('input', () => {                 // コード欄の修正を、そのまま描く（入力を変えると上書きされる）
   clearTimeout(timer);
+  const fence = $('code').value.match(/^\s*```[a-z-]*\s*\n([\s\S]*?)\n\s*```\s*$/);      // ```vega-lite で囲んだまま貼られたら、囲みを外す
+  if (fence) $('code').value = fence[1];
   let spec; try { spec = JSON.parse($('code').value); } catch (e) { $('perr').textContent = 'JSON として読めません: ' + e.message; return; }
   seq++; render(spec);
 });
@@ -771,9 +772,9 @@ $('btnLoadInput').onclick = async () => {
 // ---- 取り込み（CSV ファイル・貼り付け）: 列を選んで、表へ入れる
 let imp = { text: '', info: null, t: null };
 function openImport(text, title, paste, url) {
-  imp = { text: text || '', info: null, t: null, url: !!url };
+  imp = { text: text || '', info: null, t: null, url: false };
   $('impTitle').textContent = title; $('impPasteBox').hidden = !paste; $('ptext').value = '';
-  $('impUrlBox').hidden = !url; $('impHeader').parentElement.hidden = !!url;
+  $('impUrlBox').hidden = !url; $('impHeader').parentElement.hidden = false;
   if (url) { $('impInfo').textContent = ''; $('impMap').innerHTML = ''; $('sampleTbl').innerHTML = ''; $('impOk').disabled = true; $('importDlg').showModal(); $('impUrl').focus(); return; }
   $('importDlg').showModal();
   if (paste) { $('ptext').focus(); api().read_text().then(t => { if (t && !$('ptext').value) { $('ptext').value = t; analyzeImport(t); } }); }
@@ -819,7 +820,14 @@ $('impFetch').onclick = async () => {
   $('impInfo').textContent = '読み込んでいます…'; $('impOk').disabled = true;
   const r = await api().fetch_csv(url);
   if (r.error) { $('impInfo').textContent = r.error; return; }
-  imp.urlValue = url; await analyzeImport(r.text);
+  imp.url = true; $('impHeader').parentElement.hidden = true; imp.urlValue = url; await analyzeImport(r.text);
+};
+$('impFile').onclick = async () => {
+  const r = await api().open_table();
+  if (r.error) { $('impInfo').textContent = r.error; return; }
+  if (!r.path) return;
+  imp.url = false; $('impHeader').parentElement.hidden = false; $('impTitle').textContent = r.name + '（' + r.encoding + '）を取り込む';
+  await analyzeImport(r.text);
 };
 $('impUrl').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('impFetch').click(); } });
 $('impOk').onclick = () => {
@@ -840,13 +848,7 @@ $('impOk').onclick = () => {
   setText(rowsToText(hdr ? [head].concat(body) : body)); refresh();
   $('importDlg').close(); status(`${t.rows.length} 行を取り込みました`, 4000);
 };
-$('btnUrl').onclick = () => openImport('', 'URL の CSV を使う', false, true);
-$('btnCsv').onclick = async () => {
-  const r = await api().open_table();
-  if (r.error) { status(r.error, 6000); return; }
-  if (!r.path) return;
-  openImport(r.text, r.name + '（' + r.encoding + '）を取り込む', false);
-};
+$('btnCsv').onclick = () => openImport('', 'CSV / JSON を使う', false, true);
 let dragN = 0;
 window.addEventListener('dragenter', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { dragN++; $('drop').style.display = 'flex'; } });
 window.addEventListener('dragleave', () => { dragN = Math.max(0, dragN - 1); if (!dragN) $('drop').style.display = 'none'; });
@@ -857,7 +859,9 @@ window.addEventListener('drop', async e => {
   if (f.size > 20000000) { status('大きすぎるファイルです（20MB まで）', 6000); return; }
   const buf = await f.arrayBuffer();
   let text; try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (_) { text = new TextDecoder('shift_jis').decode(buf); }
-  openImport(text.replace(/^﻿/, ''), f.name + ' を取り込む', false);
+  text = text.replace(/^﻿/, '');
+  if (/\.json$/i.test(f.name)) { const j = await api().json_text(text); if (j.error) { status(j.error, 6000); return; } text = j.text; }
+  openImport(text, f.name + ' を取り込む', false);
 });
 
 // ---- 入力欄とグラフの境界・グラフとコード欄の境界をドラッグして、幅・高さを変える（値は覚える）

@@ -1,0 +1,46 @@
+{
+  "mark": {
+    "type": "bar",
+    "tooltip": true
+  },
+  "encoding": {
+    "x": {
+      "field": "c",
+      "type": "quantitative",
+      "bin": {
+        "maxbins": 10
+      },
+      "title": "precipitation"
+    },
+    "y": {
+      "aggregate": "count",
+      "type": "quantitative",
+      "title": "件数"
+    }
+  },
+  "data": {
+    "url": "https://vega.github.io/vega-lite/data/seattle-weather.csv",
+    "format": {
+      "type": "csv",
+      "parse": {
+        "precipitation": "number"
+      }
+    }
+  },
+  "transform": [
+    {
+      "calculate": "isValid(datum[\"precipitation\"]) ? toNumber(datum[\"precipitation\"]) : null",
+      "as": "c"
+    },
+    {
+      "filter": "isValid(datum[\"c\"]) && isFinite(datum[\"c\"])"
+    }
+  ],
+  "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+  "width": 640,
+  "height": 380,
+  "autosize": {
+    "type": "fit",
+    "contains": "padding"
+  }
+}

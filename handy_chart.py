@@ -171,7 +171,19 @@ class Api:
         except OSError as e:
             return {"error": "読み込めませんでした: %s" % e}
         text, enc = C.decode_bytes(data)
+        if path.lower().endswith(".json"):
+            try:
+                text = C.json_to_csv(text)
+            except ValueError as e:
+                return {"error": "JSON を読み取れませんでした: %s" % e}
         return {"path": path, "name": os.path.basename(path), "text": text, "encoding": enc}
+
+    def json_text(self, text):
+        """ドラッグされた JSON の中身を、取り込み用の CSV 文字にする。"""
+        try:
+            return {"text": C.json_to_csv(text)}
+        except ValueError as e:
+            return {"error": "JSON を読み取れませんでした: %s" % e}
 
     def fetch_csv(self, url):
         """URL の CSV を、列の確認用に読む（図のデータは、表へ取り込まず、URL のまま使う）。戻り値は {name, text, encoding} か {error}。"""

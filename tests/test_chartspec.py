@@ -306,3 +306,15 @@ def test_外部JSONも_dataのurlで使える():
     import pytest
     with pytest.raises(ValueError):
         C.json_to_csv('{"a": 1}')
+
+
+def test_samples_の入力ファイルが_そのまま描ける():
+    import glob, json, os
+    files = sorted(glob.glob(os.path.join(os.path.dirname(__file__), "..", "samples", "*.input.json")))
+    assert len(files) >= 4
+    for f in files:
+        d = json.load(open(f, encoding="utf-8"))
+        s = d["source"]
+        r = C.build_url(d["kind"], s["url"], s["cols"], s["types"], d["opts"], s.get("groups", []))
+        assert r["error"] == "", f
+        assert r["spec"] == json.load(open(f.replace(".input.json", ".vl.json"), encoding="utf-8")), f

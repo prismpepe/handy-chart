@@ -248,6 +248,12 @@ def drive():
         check("「表に戻す」で、表の入力に戻る", [js("'url' in JSON.parse(document.getElementById('code').value).data"), js("document.getElementById('srcBanner').hidden")], [False, True])
     else:
         print('（ネットワークが使えないため、URL の CSV の確認は飛ばしました）', flush=True)
+    # ギャラリーの仕様を、```vega-lite で囲んだまま、コード欄へ貼る
+    spec = '{"data": {"values": [{"a": "A", "b": 3}, {"a": "B", "b": 5}]}, "mark": "bar", "encoding": {"x": {"field": "a", "type": "nominal"}, "y": {"field": "b", "type": "quantitative"}}}'
+    fenced = "```vega-lite" + chr(10) + spec + chr(10) + "```" + chr(10)
+    js("var c = document.getElementById('code'); c.value = %s; c.dispatchEvent(new Event('input')); null" % json.dumps(fenced))
+    time.sleep(2)
+    check("コード欄に、囲みごと貼った仕様が描かれる", [js("document.getElementById('code').value.startsWith('{')"), drawn()], [True, True])
     tab('pie'); time.sleep(.5)
     # 数値でない行は警告
     js("var i = document.querySelector('#grid input[data-r=\"1\"][data-c=\"1\"]'); i.value = 'あ'; i.dispatchEvent(new Event('input', {bubbles: true})); null"); time.sleep(.8)

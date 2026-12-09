@@ -1,0 +1,27 @@
+{
+  "format": "HandyChart-input",
+  "version": 1,
+  "kind": "line",
+  "text": "",
+  "hasHeader": true,
+  "opts": {
+    "points": true,
+    "smooth": false,
+    "step": false,
+    "labels": false,
+    "agg": "mean",
+    "timeunit": "month"
+  },
+  "source": {
+    "url": "https://vega.github.io/vega-lite/data/seattle-weather.csv",
+    "cols": [
+      "date",
+      "precipitation"
+    ],
+    "types": [
+      "temporal",
+      "quantitative"
+    ],
+    "groups": []
+  }
+}

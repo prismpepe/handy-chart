@@ -1,0 +1,26 @@
+{
+  "format": "HandyChart-input",
+  "version": 1,
+  "kind": "bar",
+  "text": "",
+  "hasHeader": true,
+  "opts": {
+    "orient": "v",
+    "stack": "zero",
+    "sort": "none",
+    "labels": false,
+    "top": null,
+    "agg": "count",
+    "bin": 10
+  },
+  "source": {
+    "url": "https://vega.github.io/vega-lite/data/movies.json",
+    "cols": [
+      "IMDB Rating"
+    ],
+    "types": [
+      "quantitative"
+    ],
+    "groups": []
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "format": "HandyChart-input",
+  "version": 1,
+  "kind": "scatter",
+  "text": "",
+  "hasHeader": true,
+  "opts": {
+    "trend": "none",
+    "bin": 4
+  },
+  "source": {
+    "url": "https://vega.github.io/vega-lite/data/cars.json",
+    "cols": [
+      "Horsepower",
+      "Miles_per_Gallon",
+      "Acceleration"
+    ],
+    "types": [
+      "quantitative",
+      "quantitative",
+      "quantitative"
+    ],
+    "groups": []
+  }
+}

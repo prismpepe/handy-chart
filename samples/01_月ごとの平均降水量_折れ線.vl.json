@@ -1,0 +1,78 @@
+{
+  "mark": {
+    "type": "line",
+    "tooltip": true,
+    "point": true
+  },
+  "encoding": {
+    "x": {
+      "field": "x",
+      "type": "ordinal",
+      "title": "date（月）",
+      "axis": {
+        "labelAngle": 0,
+        "labelLimit": 160
+      },
+      "sort": {
+        "field": "x_k",
+        "op": "min"
+      }
+    },
+    "y": {
+      "field": "v",
+      "type": "quantitative",
+      "title": "precipitation の平均"
+    }
+  },
+  "data": {
+    "url": "https://vega.github.io/vega-lite/data/seattle-weather.csv",
+    "format": {
+      "type": "csv",
+      "parse": {
+        "date": "date",
+        "precipitation": "number"
+      }
+    }
+  },
+  "transform": [
+    {
+      "calculate": "datum[\"date\"]",
+      "as": "x0"
+    },
+    {
+      "calculate": "(utcmonth(datum.x0) + 1) + '月'",
+      "as": "x"
+    },
+    {
+      "calculate": "utcmonth(datum.x0)",
+      "as": "x_k"
+    },
+    {
+      "calculate": "isValid(datum[\"precipitation\"]) ? toNumber(datum[\"precipitation\"]) : null",
+      "as": "v"
+    },
+    {
+      "filter": "isValid(datum[\"v\"]) && isFinite(datum[\"v\"])"
+    },
+    {
+      "aggregate": [
+        {
+          "op": "mean",
+          "field": "v",
+          "as": "v"
+        }
+      ],
+      "groupby": [
+        "x",
+        "x_k"
+      ]
+    }
+  ],
+  "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+  "width": 640,
+  "height": 380,
+  "autosize": {
+    "type": "fit",
+    "contains": "padding"
+  }
+}

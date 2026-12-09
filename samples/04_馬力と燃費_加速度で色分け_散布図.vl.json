@@ -1,0 +1,72 @@
+{
+  "mark": {
+    "type": "point",
+    "filled": true,
+    "tooltip": true,
+    "opacity": 0.75
+  },
+  "encoding": {
+    "x": {
+      "field": "x",
+      "type": "quantitative",
+      "title": "Horsepower",
+      "scale": {
+        "zero": false
+      }
+    },
+    "y": {
+      "field": "y",
+      "type": "quantitative",
+      "title": "Miles_per_Gallon",
+      "scale": {
+        "zero": false
+      }
+    },
+    "color": {
+      "field": "s",
+      "type": "nominal",
+      "title": "Acceleration",
+      "bin": {
+        "maxbins": 4
+      }
+    }
+  },
+  "data": {
+    "url": "https://vega.github.io/vega-lite/data/cars.json",
+    "format": {
+      "type": "json",
+      "parse": {
+        "Horsepower": "number",
+        "Miles_per_Gallon": "number",
+        "Acceleration": "number"
+      }
+    }
+  },
+  "transform": [
+    {
+      "calculate": "isValid(datum[\"Horsepower\"]) ? toNumber(datum[\"Horsepower\"]) : null",
+      "as": "x"
+    },
+    {
+      "filter": "isValid(datum[\"x\"]) && isFinite(datum[\"x\"])"
+    },
+    {
+      "calculate": "isValid(datum[\"Miles_per_Gallon\"]) ? toNumber(datum[\"Miles_per_Gallon\"]) : null",
+      "as": "y"
+    },
+    {
+      "filter": "isValid(datum[\"y\"]) && isFinite(datum[\"y\"])"
+    },
+    {
+      "calculate": "isValid(datum[\"Acceleration\"]) ? toNumber(datum[\"Acceleration\"]) : null",
+      "as": "s"
+    }
+  ],
+  "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+  "width": 640,
+  "height": 380,
+  "autosize": {
+    "type": "fit",
+    "contains": "padding"
+  }
+}
