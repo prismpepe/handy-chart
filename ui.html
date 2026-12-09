@@ -56,7 +56,7 @@ label.row.chk { gap: 6px; }
 label.row.chk > span.k { width: auto; flex: 1 1 auto; }
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }       /* 設定の欄は 2 列。縦に長くなって、スクロールせずに済まなくなるのを避ける */
 .fields > label.row { margin: 3px 0; min-width: 0; }
-.fields > label.row > span.k { width: 5.5em; white-space: nowrap; }
+.fields > label.row > span.k { width: 5.5em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fields > label.row.full { grid-column: 1 / -1; }
 .fields > label.row.p1 { grid-column: 1; }
 .fields label.row input[type=number], .fields label.row input[type=text] { width: 0; }
@@ -751,7 +751,7 @@ function renderSeriesTypes() {
   const sig = names.join('|') + '#' + (cur().opts.marks || []).join(',');
   if (host && sig === seriesSig) return;
   seriesSig = sig;
-  if (!host) { host = document.createElement('div'); host.id = 'seriesTypes'; $('opts').insertBefore(host, ($('opts').querySelector('.checks') || {}).nextSibling || $('opts').firstChild); }
+  if (!host) { host = document.createElement('div'); host.id = 'seriesTypes'; host.className = 'fields'; $('opts').insertBefore(host, ($('opts').querySelector('.checks') || {}).nextSibling || $('opts').firstChild); }
   host.innerHTML = '';
   const o = cur().opts; if (!Array.isArray(o.marks)) o.marks = [];
   names.forEach((nm, i) => {
