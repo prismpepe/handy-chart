@@ -211,6 +211,16 @@ def drive():
     js("var f = document.getElementById('opt_legendsize'); f.value = '18'; f.dispatchEvent(new Event('input')); null"); time.sleep(1.5)
     check("凡例の文字の大きさを 18 にすると、凡例の文字だけが 18px になる", [drawn(), js("(function(){var t=document.querySelector('#chart svg .role-legend-label text'); return t ? Math.round(parseFloat(t.getAttribute('font-size'))) : -1})()")], [True, 18])
     js("var f = document.getElementById('opt_legendsize'); f.value = '10'; f.dispatchEvent(new Event('input')); null"); time.sleep(.5)
+    # 凡例が出ない図では、凡例の文字の欄を隠す。幅と高さ・軸と凡例は、半分の長さで横に並ぶ
+    vis = "(function(){var e=document.getElementById('opt_legendsize'); return e.closest('label').style.visibility !== 'hidden'})()"
+    tab('pie'); time.sleep(1.2)
+    check("凡例のある図（円）では、凡例の文字の欄が出る", [drawn(), js(vis)], [True, True])
+    tab('histogram'); time.sleep(1.2)
+    check("凡例のない図（ヒストグラム）では、凡例の文字の欄を隠す", [drawn(), js(vis)], [True, False])
+    check("幅・高さと、軸・凡例の欄は、半分の長さで横に並ぶ", js("(function(){var a=document.getElementById('opt_width').getBoundingClientRect(), b=document.getElementById('opt_height').getBoundingClientRect(), c=document.getElementById('opt_fontsize').getBoundingClientRect(); return [Math.abs(a.top-b.top) < 3, a.right < b.left, a.width < 200, Math.abs(c.top-a.top) > 10]})()"), [True, True, True, True])
+    # チェックボックスの説明は、1 行に収まる（固定幅で、変なところで折り返さない）
+    tab('line'); time.sleep(1)
+    check("チェックボックスの説明が、折り返さない", js("(function(){var r=[]; document.querySelectorAll('#opts label.row.chk > span.k').forEach(function(e){ var h=parseFloat(getComputedStyle(e).lineHeight)||e.getBoundingClientRect().height; r.push(e.getBoundingClientRect().height <= h*1.5)}); return r.length > 0 && r.every(Boolean)})()"), True)
     # 外部の CSV を、data の url にそのまま書く（ネットワークが無いときは、この確認だけ飛ばす）
     URL = "https://vega.github.io/vega-lite/data/seattle-weather.csv"
     js("window.__f = null; window.pywebview.api.fetch_csv(%s).then(r => { window.__f = r; }); null" % json.dumps(URL))

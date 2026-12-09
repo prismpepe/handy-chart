@@ -52,6 +52,11 @@ label.row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
 label.row > span.k { width: 110px; flex: none; color: var(--muted); }
 label.row select, label.row input[type=text], label.row input[type=number] { flex: 1; min-width: 0; }
 label.row.chk { gap: 6px; }
+label.row.chk > span.k { width: auto; flex: 1 1 auto; }
+.pair { display: flex; gap: 12px; }
+.pair > label.row { flex: 1 1 0; min-width: 0; }
+.pair > label.row > span.k { width: auto; white-space: nowrap; }
+.pair > label.row input[type=number] { width: 0; }
 #opts { margin-top: 8px; }
 #warns { margin: 10px 0 0; }
 #warns .w { background: var(--warn-bg); color: var(--warn); border-radius: 6px; padding: 3px 8px; margin: 3px 0; font-size: 12px; }
@@ -703,8 +708,9 @@ function renderOpts() {
   if (cur().source && kind === 'scatter') srcDefs.push({ k: 'bin', label: '色（数値）を階級に分ける（階級数）', type: 'num' });
   if (cur().source && kind === 'bar') srcDefs.push({ k: 'bin', label: '横軸の数値を階級に分ける（階級数）', type: 'num' });
   const facetDefs = ['bar', 'line', 'area', 'scatter'].includes(kind) ? [{ k: 'facet', label: '系列（色分け）ごとに小さな図に分ける', type: 'check' }] : [];
-  const defs = srcDefs.concat(OPT_DEFS[kind]).concat(facetDefs).concat(refDefs).concat([{ k: 'title', label: '表題', type: 'text' }, { k: 'fontsize', label: '軸の文字の大きさ（px）', type: 'fs' }, { k: 'legendsize', label: '凡例の文字の大きさ（px）', type: 'fs' }, { k: 'width', label: '幅（px）', type: 'size' }, { k: 'height', label: '高さ（px）', type: 'size' }]), o = cur().opts, box = $('opts');
+  const defs = srcDefs.concat(OPT_DEFS[kind]).concat(facetDefs).concat(refDefs).concat([{ k: 'title', label: '表題', type: 'text' }, { k: 'fontsize', label: '軸の文字（px）', type: 'fs', pair: 1 }, { k: 'legendsize', label: '凡例の文字（px）', type: 'fs', pair: 1 }, { k: 'width', label: '幅（px）', type: 'size', pair: 2 }, { k: 'height', label: '高さ（px）', type: 'size', pair: 2 }]), o = cur().opts, box = $('opts');
   box.innerHTML = '';
+  let pairBox = null, pairId = 0;
   for (const d of defs) {
     const l = document.createElement('label'); l.className = 'row' + (d.type === 'check' ? ' chk' : '');
     const k = document.createElement('span'); k.className = 'k'; k.textContent = d.label;
@@ -715,7 +721,10 @@ function renderOpts() {
     c.id = 'opt_' + d.k;
     c.addEventListener(['text', 'number', 'size', 'num', 'fs'].includes(d.type) ? 'input' : 'change', () => { o[d.k] = d.type === 'check' ? c.checked : (['number', 'size', 'num', 'fs'].includes(d.type) ? (c.value === '' || (d.type === 'fs' && +c.value === 10) ? undefined : +c.value) : c.value); refresh(); });
     if (d.type === 'check') { l.appendChild(c); l.appendChild(k); } else { l.appendChild(k); l.appendChild(c); }
-    box.appendChild(l);
+    if (d.pair) {                    // 対になる 2 つの欄は、半分の長さにして横に並べる
+      if (!pairBox || pairId !== d.pair) { pairBox = document.createElement('div'); pairBox.className = 'pair'; box.appendChild(pairBox); pairId = d.pair; }
+      pairBox.appendChild(l);
+    } else box.appendChild(l);
   }
   const r = document.createElement('button'); r.id = 'sizeReset'; r.textContent = '既定の大きさに戻す（' + DEFAULT_W + ' × ' + DEFAULT_H + '）';
   r.title = '幅・高さの指定を消して、既定の大きさに戻します'; r.style.marginTop = '4px';
@@ -791,8 +800,17 @@ async function draw() {
   const spec = await withTheme(res.spec);
   if (my !== seq) return;
   $('code').value = JSON.stringify(spec, null, 2);
+  showLegendOpt(hasLegend(res.spec));
   await render(spec, my, true);
 }
+// 凡例が出る図（色・塗り・大きさ・形を、列で分けている図）だけ、凡例の文字の欄を出す
+function hasLegend(n) {
+  if (Array.isArray(n)) return n.some(hasLegend);
+  if (!n || typeof n !== 'object') return false;
+  if (n.encoding) for (const ch of ['color', 'fill', 'stroke', 'size', 'shape', 'opacity']) { const e = n.encoding[ch]; if (e && typeof e === 'object' && e.field && e.legend !== null) return true; }
+  return Object.values(n).some(hasLegend);
+}
+function showLegendOpt(on) { const el = $('opt_legendsize'); if (el) { el.closest('label').style.visibility = on ? '' : 'hidden'; el.disabled = !on; } }
 function clearChart(msg) { if (view) { view.finalize(); view = null; } lastSpec = null; $('chart').innerHTML = ''; $('perr').textContent = ''; $('empty').style.display = ''; $('empty').textContent = msg; setSave(false); }
 async function render(spec, my, fit) {      // fit: 画面では、枠いっぱいに描く（コードの大きさは、そのまま。Markdown 用）
   $('empty').style.display = 'none'; $('perr').textContent = '';
