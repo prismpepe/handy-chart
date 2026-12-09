@@ -33,7 +33,7 @@ const shot = async name => {
 try {
   await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
   await until(`document.querySelectorAll('#tabs .tab').length > 5 && !!document.querySelector('#chart svg')`, 30);
-  for (const k of (process.argv[2] ? process.argv[2].split(',') : ['bar', 'line', 'area', 'scatter', 'pie', 'histogram', 'boxplot', 'heatmap'])) {
+  for (const k of (process.argv[2] ? process.argv[2].split(',') : ['bar', 'combo', 'line', 'area', 'scatter', 'pie', 'histogram', 'boxplot', 'heatmap'])) {
     await ev(`document.querySelector('#tabs .tab[data-k=${k}]').click(); null`);
     await sleep(1800);
     await shot(k);

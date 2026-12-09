@@ -168,6 +168,7 @@ const undoStacks = {};        // 図の種類ごとの「元に戻す」「や�
 const OPT_DEFS = {
   bar: [{ k: 'orient', label: '向き', type: 'select', choices: [['v', '縦'], ['h', '横']] }, { k: 'stack', label: '系列があるとき', type: 'select', choices: [['zero', '積み上げ'], ['group', '横に並べる'], ['normalize', '100% 積み上げ']] },
         { k: 'sort', label: '並び順', type: 'select', choices: [['none', '入力のまま'], ['desc', '値の大きい順'], ['asc', '値の小さい順']] }, { k: 'labels', label: '値を表示', type: 'check' }],
+  combo: [{ k: 'stack', label: '棒が複数のとき', type: 'select', choices: [['group', '横に並べる'], ['zero', '積み上げ']] }, { k: 'dual', label: '線を右の軸にする', type: 'check' }],
   line: [{ k: 'points', label: '点を表示', type: 'check' }, { k: 'smooth', label: 'なめらかな線', type: 'check' }],
   area: [{ k: 'stack', label: '系列があるとき', type: 'select', choices: [['zero', '積み上げ'], ['normalize', '100% 積み上げ'], ['none', '重ねる']] }],
   scatter: [],
@@ -178,6 +179,7 @@ const OPT_DEFS = {
 };
 const HINTS = {
   bar: '項目ごとの値を、棒で比べます。系列の列（2 列目から、何列でも）があると、色分けして積み上げ（または並べ）ます。Handy Diagram の XY チャートと同じ表です。',
+  combo: '棒と折れ線を重ねます。系列ごとに、棒か線かを選べます（既定は、1 つ目が棒・残りが線）。単位が違う値は、「線を右の軸にする」で別の目盛りにします。',
   line: '横軸（日付・数・ことば）に沿った値の変化を、線で見ます。系列の列（2 列目から、何列でも）が、1 本ずつの線になります。',
   area: '横軸に沿った値の変化を、面で見ます。系列の列（2 列目から、何列でも）を積み上げると、合計と内訳が分かります。',
   scatter: '2 つの数の関係を、点で見ます。「色分け」「大きさ」で、3 つ目・4 つ目の値も表せます。',
@@ -618,6 +620,28 @@ function renderOpts() {
   r.title = '幅・高さの指定を消して、既定の大きさに戻します'; r.style.marginTop = '4px';
   r.onclick = () => { delete o.width; delete o.height; $('opt_width').value = ''; $('opt_height').value = ''; refresh(); status('図の大きさを、既定（' + DEFAULT_W + ' × ' + DEFAULT_H + '）に戻しました', 3000); };
   box.appendChild(r);
+  seriesSig = null; renderSeriesTypes();
+}
+// 複合: 系列ごとに、棒か線かを選ぶ（系列の名前は、表の見出し。表の列が変わったら、作り直す）
+let seriesSig = null;
+function renderSeriesTypes() {
+  let host = $('seriesTypes');
+  if (kind !== 'combo') { if (host) host.remove(); return; }
+  const n = Math.max(1, usedCols() - 1), hdr = cur().hasHeader && grid[0] ? grid[0] : [], names = Array.from({ length: n }, (_, i) => String((hdr[i + 1] || '')).trim() || '系列 ' + (i + 1));
+  const sig = names.join('|') + '#' + (cur().opts.marks || []).join(',');
+  if (host && sig === seriesSig) return;
+  seriesSig = sig;
+  if (!host) { host = document.createElement('div'); host.id = 'seriesTypes'; $('opts').insertBefore(host, $('opts').firstChild); }
+  host.innerHTML = '';
+  const o = cur().opts; if (!Array.isArray(o.marks)) o.marks = [];
+  names.forEach((nm, i) => {
+    const l = document.createElement('label'), k = document.createElement('span'), sel = document.createElement('select'); l.className = 'row';
+    k.className = 'k'; k.textContent = nm; k.title = '系列の名前（表の見出し）';
+    [['bar', '棒'], ['line', '線']].forEach(([v, t]) => { const op = document.createElement('option'); op.value = v; op.textContent = t; sel.appendChild(op); });
+    sel.value = o.marks[i] || (i === 0 ? 'bar' : 'line'); sel.id = 'mark_' + (i + 1);
+    sel.onchange = () => { while (o.marks.length < n) o.marks.push(o.marks.length === 0 ? 'bar' : 'line'); o.marks[i] = sel.value; seriesSig = null; refresh(); };
+    l.appendChild(k); l.appendChild(sel); host.appendChild(l);
+  });
 }
 
 // ---- 描画（入力 → Vega-Lite の仕様 → コード欄 → 図）
@@ -645,6 +669,7 @@ function tableParts() {
   return { names: hdr.map(v => String(v || '')), rows: cur().hasHeader ? rows.slice(1) : rows };
 }
 async function draw() {
+  renderSeriesTypes();
   const my = ++seq, p = tableParts();
   const res = await api().build(kind, p.names, p.rows, cur().opts);
   if (my !== seq) return;

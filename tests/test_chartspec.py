@@ -139,3 +139,23 @@ def test_棒_折れ線_面は横長の表_項目と系列の列():
     assert any("1 行目の「大阪」" in w for w in r["warnings"]) and len(r["spec"]["data"]["values"]) == 3
     # 系列の列がすべて空ならエラー
     assert "系列の列" in C.build("bar", ["月", "売上"], [["1月", ""], ["2月", ""]])["error"]
+
+
+def test_複合_棒と折れ線を重ねる():
+    names, rows = C.SAMPLES["combo"]
+    sp = C.build("combo", names, rows)["spec"]
+    marks = [l["mark"]["type"] for l in sp["layer"]]
+    assert marks == ["bar", "line"]                      # 既定: 1 つ目の系列が棒、残りが線
+    assert sp["layer"][0]["transform"][0]["filter"]["oneOf"] == ["売上"] and sp["layer"][1]["transform"][0]["filter"]["oneOf"] == ["目標"]
+    assert "resolve" not in sp                           # 既定は、同じ軸
+    # 系列ごとに棒か線かを選べる
+    sp = C.build("combo", names, rows, {"marks": ["line", "bar"]})["spec"]
+    assert sp["layer"][0]["transform"][0]["filter"]["oneOf"] == ["目標"] and sp["layer"][1]["transform"][0]["filter"]["oneOf"] == ["売上"]
+    # 線を右の軸（別の目盛り）にする
+    sp = C.build("combo", names, rows, {"dual": True})["spec"]
+    assert sp["resolve"] == {"scale": {"y": "independent"}} and sp["layer"][1]["encoding"]["y"]["axis"]["orient"] == "right"
+    # 系列が 1 列でも描ける（棒だけ）。全部を線にしても描ける（二軸は、片方しか無ければ無効）
+    r = C.build("combo", ["月", "売上"], [["1月", "5"], ["2月", "7"]])
+    assert r["error"] == "" and [l["mark"]["type"] for l in r["spec"]["layer"]] == ["bar"]
+    sp = C.build("combo", names, rows, {"marks": ["line", "line"], "dual": True})["spec"]
+    assert [l["mark"]["type"] for l in sp["layer"]] == ["line"] and "resolve" not in sp

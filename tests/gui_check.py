@@ -57,7 +57,7 @@ def drive():
     time.sleep(4)
     check("起動すると、棒グラフのサンプルが描かれる", drawn(), True)
     check("見出し（月・東京・大阪）が、軸の題と、系列の名前（凡例）に出る", [t in js("document.getElementById('chart').textContent") for t in ('月', '系列', '東京', '大阪')], [True] * 4)
-    for k in ('bar', 'line', 'area', 'scatter', 'pie', 'histogram', 'boxplot', 'heatmap'):
+    for k in ('bar', 'combo', 'line', 'area', 'scatter', 'pie', 'histogram', 'boxplot', 'heatmap'):
         tab(k); time.sleep(.6)
         ok = drawn()
         err = js("document.getElementById('perr').textContent")
@@ -151,6 +151,16 @@ def drive():
     check("取り込み: 列が読まれ、項目＝ことば・値＝数が既定で選ばれる", [js("document.getElementById('impInfo').textContent"), js("[...document.querySelectorAll('#impMap select')].map(s => s.value).join(',')")], ['3 行・3 列を読み取りました。', '0,1'])
     js("document.getElementById('impOk').click(); null"); time.sleep(1)
     check("取り込み: 見出し行つきで表に入る", [js("cur().txt"), js("cur().hasHeader"), '部署' in js("document.getElementById('chart').textContent")], ['部署\t人数\n営業\t12\n開発\t20\n総務\t5', True, True])
+    # 複合（棒＋折れ線）: 系列ごとに棒か線かを選び、線を右の軸にできる
+    tab('combo'); time.sleep(.8)
+    check("複合: 既定は、1 つ目の系列が棒・残りが線で、図に棒と線の両方が出る", [js("JSON.parse(document.getElementById('code').value).layer.map(l => l.mark.type).join(',')"), js("document.querySelectorAll('#chart svg .mark-rect, #chart svg .mark-line').length > 0")], ['bar,line', True])
+    check("複合: 系列ごとの選択（棒／線）が出る", js("[...document.querySelectorAll('#seriesTypes select')].map(s => s.value).join(',')"), 'bar,line')
+    js("var s = document.getElementById('mark_1'); s.value = 'line'; s.dispatchEvent(new Event('change')); var t = document.getElementById('mark_2'); t.value = 'bar'; t.dispatchEvent(new Event('change')); null"); time.sleep(1)
+    check("複合: 系列の棒／線を入れ替えられる", js("JSON.parse(document.getElementById('code').value).layer.map(l => l.transform[0].filter.oneOf.join()).join('/')"), '目標/売上')
+    js("var d = document.getElementById('opt_dual'); d.checked = true; d.dispatchEvent(new Event('change')); null"); time.sleep(1)
+    check("複合: 線を右の軸にすると、別の目盛りになる", [js("JSON.parse(document.getElementById('code').value).resolve.scale.y"), drawn()], ['independent', True])
+    tab('bar'); time.sleep(.4)
+    check("複合以外では、系列ごとの選択は出ない", js("document.getElementById('seriesTypes') === null"), True)
     # 横長の表（棒グラフ）の取り込み: 項目の列を選び、系列の列に印を付ける
     tab('bar'); time.sleep(.5)
     NL, TB = chr(10), chr(9)
