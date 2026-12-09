@@ -131,11 +131,12 @@ def drive():
     check("境界のドラッグで、コード欄が高くなる", h1 > h0 + 50, True)
     js("document.getElementById('vsplit').dispatchEvent(new MouseEvent('dblclick', {bubbles: true})); null"); time.sleep(.3)
     check("ダブルクリックで、元の高さ（200）に戻る", js("Math.round(document.getElementById('code').getBoundingClientRect().height)"), 200)
-    # 見出し付きでコピー: 「1 行目は見出し」の設定に関係なく、いつも使える（1 行目はデータの 1 行なので、列の名前は別）
-    check("「見出し付きでコピー」は、設定に関係なくいつも出る", js("document.getElementById('btnCopyHead').hidden"), False)
-    js("var h = document.getElementById('hasHeader'); h.checked = false; h.dispatchEvent(new Event('change')); null"); time.sleep(.5)
-    check("見出しを外しても、出ている", js("document.getElementById('btnCopyHead').hidden"), False)
-    js("var h = document.getElementById('hasHeader'); h.checked = true; h.dispatchEvent(new Event('change')); null"); time.sleep(.5)
+    # 「表をコピー」は、列の名前を 1 行目につけて、全行をコピーする（見出し付きの別ボタンは無い）
+    check("「表をコピーする」は表の上（取り込み系の並び）にあり、下の編集系には無い", js("(() => { const w = document.getElementById('gridwrap'), b = document.getElementById('btnCopyTable'); return [b.textContent, b.compareDocumentPosition(w) & 4 ? 'above' : 'x'].join('|'); })()"), '表をコピーする|above')
+    check("「見出し付きでコピー」のボタンは無い", js("document.getElementById('btnCopyHead') === null"), True)
+    js("window.__c = null; window.__orig = window.pywebview.api.copy_text; window.pywebview.api.copy_text = async t => { window.__c = t; return true; }; document.getElementById('btnCopyTable').click(); null"); time.sleep(.6)
+    js("window.pywebview.api.copy_text = window.__orig; null")
+    check("表のコピーは、列の名前（役割の名前）が 1 行目で、そのあとに全行（見出し行も）", js("window.__c.split(String.fromCharCode(10)).slice(0, 3).join('/')"), '項目'+chr(9)+'値'+chr(9)+'系列/月'+chr(9)+'売上'+chr(9)+'店舗/1月'+chr(9)+'120'+chr(9)+'東京')
     # 入力の保存・読み込み（Python 側と同じ形で往復）
     js("window.__d = {format: 'HandyChart-input', version: 1, kind: 'bar', text: cur().txt, hasHeader: cur().hasHeader, opts: cur().opts}; null")
     check("入力のデータを、Python 側が読める", app.parse_project(json.dumps(json.loads(js("JSON.stringify(window.__d)"))))[1], '')

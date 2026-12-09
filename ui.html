@@ -107,13 +107,12 @@ dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1
       <button id="btnCsv" class="primary" title="CSV・TSV・テキストのファイルを読み込みます（この画面へドラッグしても読み込めます）">CSV を開く…</button>
       <button id="btnSample">サンプルを入れる</button>
       <button id="btnClear">表を空にする</button>
+      <button id="btnCopyTable" title="列の名前（項目・値・系列など）を 1 行目につけて、表の全行をコピーします。Excel などに貼り付けられます">表をコピーする</button>
     </div>
     <div id="gridwrap" tabindex="-1"><div id="grid"></div></div>
     <div class="bar">
       <button id="rowIns" title="いま選んでいるセルの行の上に、空の行を入れます">行を挿入</button>
       <button id="rowDel" title="いま選んでいるセルの行を消します">行を削除</button>
-      <button id="btnCopyTable" title="表の中身を、Excel などに貼り付けられる形でコピーします">表をコピー（Excel 用）</button>
-      <button id="btnCopyHead" title="列の名前（項目・値・系列など、表の上に出ている役割の名前）を 1 行目につけて、コピーします">見出し付きでコピー</button>
     </div>
     <label class="row chk"><input type="checkbox" id="hasHeader" checked> 1 行目は見出し（軸や凡例の題になります）</label>
     <div id="opts"></div>
@@ -551,15 +550,9 @@ function curRow() { return gridFocus.r; }
 $('rowIns').onclick = () => { const r = rowRange() ? rowRange()[0] : curRow(); selectGridRows(r, r); rowInsert(rowTable); };
 $('rowDel').onclick = () => { const r = rowRange() ? rowRange()[0] : curRow(); selectGridRows(r, r); rowDelete(rowTable); };
 $('btnClear').onclick = () => { if (!grid.length) return; recordUndo(cur().txt); grid = []; renderGrid(); syncGrid(); };
-$('btnCopyTable').onclick = async () => { const t = rowsToText(grid); status(t && (await api().copy_text(t)) ? '表をコピーしました（Excel などに貼り付けられます）' : (t ? 'コピーできませんでした' : '表が空です'), 4000); };
-$('btnCopyHead').onclick = async () => {
-  const t = rowsToText(grid), h = roles().map(r => r.label);
-  status(t && (await api().copy_text(h.join('\t') + '\n' + t)) ? '見出し付きで表をコピーしました（1 行目が列の名前です）' : (t ? 'コピーできませんでした' : '表が空です'), 6000);
-};
-$('btnSample').onclick = () => {
-  const s = SAMPLES[kind]; recordUndo(cur().txt);
-  cur().hasHeader = true; $('hasHeader').checked = true;
-  setText(rowsToText([s.names].concat(s.rows))); refresh();
+$('btnCopyTable').onclick = async () => {       // 列の名前（役割の名前）を 1 行目につけて、全行をコピーする。「1 行目は見出し」の行も、データとしてそのまま入る
+  const t = rowsToText(grid);
+  status(t && (await api().copy_text(roles().map(r => r.label).join('\t') + '\n' + t)) ? '表をコピーしました（1 行目が列の名前です。Excel などに貼り付けられます）' : (t ? 'コピーできませんでした' : '表が空です'), 4000);
 };
 $('hasHeader').onchange = () => { cur().hasHeader = $('hasHeader').checked; applyHeaderClass(); refresh(); };
 
