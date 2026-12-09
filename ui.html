@@ -94,6 +94,8 @@ dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1
 #sampleTbl { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
 #sampleTbl td, #sampleTbl th { border: 1px solid var(--border); padding: 2px 8px; }
 #aNotices { max-height: 40vh; overflow: auto; white-space: pre-wrap; word-break: break-all; font-size: 12px; border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
+#srcBanner { margin: 4px 0; padding: 6px 8px; border: 1px solid var(--accent); border-radius: 6px; word-break: break-all; }
+#srcBanner button { margin-left: 8px; }
 #drop { position: fixed; inset: 0; background: rgba(47,111,228,.12); border: 3px dashed var(--accent); display: none; align-items: center; justify-content: center; font-size: 20px; color: var(--accent); z-index: 50; pointer-events: none; }
 </style>
 </head>
@@ -105,10 +107,12 @@ dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1
     <p class="hint" id="kHint"></p>
     <div class="bar">
       <button id="btnCsv" class="primary" title="CSV・TSV・テキストのファイルを読み込みます（この画面へドラッグしても読み込めます）">CSV を開く…</button>
+      <button id="btnUrl" title="ネット上の CSV を、URL のまま図のデータにします（コードに url が入るので、Markdown に貼っても同じデータを読みます）">URL の CSV を使う…</button>
       <button id="btnSample">サンプルを入れる</button>
       <button id="btnClear">表を空にする</button>
       <button id="btnCopyTable" title="列の名前（項目・値・系列など）を 1 行目につけて、表の全行をコピーします。Excel などに貼り付けられます">表をコピーする</button>
     </div>
+    <div id="srcBanner" class="hint" hidden></div>
     <div id="gridwrap" tabindex="-1"><div id="grid"></div></div>
     <div class="bar">
       <button id="rowIns" title="いま選んでいるセルの行の上に、空の行を入れます">行を挿入</button>
@@ -141,6 +145,7 @@ dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1
 
 <dialog id="importDlg">
   <h3 id="impTitle">表を取り込む</h3>
+  <div id="impUrlBox" hidden><p class="hint" style="margin:0 0 4px">CSV の URL（http:// か https://）を入れます。図のデータは URL のままで、表には取り込みません。1 行目は、列の名前（見出し）にします。</p><div style="display:flex;gap:6px"><input type="text" id="impUrl" style="flex:1" placeholder="https://…/data.csv" spellcheck="false"><button id="impFetch" class="primary">読み込む</button></div></div>
   <div id="impPasteBox"><p class="hint" style="margin:0 0 4px">Excel などでコピーした表を、ここへ貼り付けてください。</p><textarea id="ptext" spellcheck="false"></textarea></div>
   <p class="hint" id="impInfo" style="margin:6px 0"></p>
   <label class="row chk"><input type="checkbox" id="impHeader"> 1 行目は見出し</label>
@@ -151,7 +156,7 @@ dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1
 </dialog>
 <dialog id="adlg">
   <h3>__APP_NAME__ v__APP_VERSION__</h3>
-  <p class="hint">表・CSV から、Vega-Lite のグラフを作ります。ネットワークには接続しません。</p>
+  <p class="hint">表・CSV から、Vega-Lite のグラフを作ります。ふだんはネットワークに接続しません（「URL の CSV を使う」で指定したときだけ、その URL に接続します）。</p>
   <div id="aNotices"></div>
   <div class="btns"><button id="aClose" class="primary">閉じる</button></div>
 </dialog>
@@ -167,18 +172,28 @@ const store = {};             // 図の種類ごとの入力: {txt, hasHeader, o
 const undoStacks = {};        // 図の種類ごとの「元に戻す」「やり直す」（表の中身の文字を、そのまま積む）
 const OPT_DEFS = {
   bar: [{ k: 'orient', label: '向き', type: 'select', choices: [['v', '縦'], ['h', '横']] }, { k: 'stack', label: '系列があるとき', type: 'select', choices: [['zero', '積み上げ'], ['group', '横に並べる'], ['normalize', '100% 積み上げ']] },
-        { k: 'sort', label: '並び順', type: 'select', choices: [['none', '入力のまま'], ['desc', '値の大きい順'], ['asc', '値の小さい順']] }, { k: 'labels', label: '値を表示', type: 'check' }],
+        { k: 'sort', label: '並び順', type: 'select', choices: [['none', '入力のまま'], ['desc', '値の大きい順'], ['asc', '値の小さい順']] }, { k: 'labels', label: '値を表示', type: 'check' }, { k: 'top', label: '上位の項目だけ（件数）', type: 'num' }],
   combo: [{ k: 'stack', label: '棒が複数のとき', type: 'select', choices: [['group', '横に並べる'], ['zero', '積み上げ']] }, { k: 'dual', label: '線を右の軸にする', type: 'check' }],
-  line: [{ k: 'points', label: '点を表示', type: 'check' }, { k: 'smooth', label: 'なめらかな線', type: 'check' }],
+  line: [{ k: 'points', label: '点を表示', type: 'check' }, { k: 'smooth', label: 'なめらかな線', type: 'check' }, { k: 'step', label: '階段状の線', type: 'check' }, { k: 'labels', label: '値を表示', type: 'check' }],
   area: [{ k: 'stack', label: '系列があるとき', type: 'select', choices: [['zero', '積み上げ'], ['normalize', '100% 積み上げ'], ['none', '重ねる']] }],
-  scatter: [],
+  scatter: [{ k: 'trend', label: '近似線', type: 'select', choices: [['none', 'なし'], ['linear', '直線'], ['loess', 'なめらかな曲線'], ['poly', '2 次曲線']] }],
   pie: [{ k: 'donut', label: 'ドーナツ型', type: 'check' }, { k: 'labels', label: '項目名を表示', type: 'check' }],
   histogram: [{ k: 'bins', label: '階級の最大数', type: 'number' }],
-  boxplot: [],
+  boxplot: [{ k: 'points', label: '個々の点も重ねる', type: 'check' }],
   heatmap: [{ k: 'labels', label: '値を表示', type: 'check' }],
+  candle: [],
+  waterfall: [{ k: 'labels', label: '増減の値を表示', type: 'check' }],
+  errorbar: [{ k: 'mark', label: '値の表し方', type: 'select', choices: [['bar', '棒'], ['point', '点']] }],
+  dumbbell: [],
+  polar: [],
 };
 const HINTS = {
   bar: '項目ごとの値を、棒で比べます。系列の列（2 列目から、何列でも）があると、色分けして積み上げ（または並べ）ます。Handy Diagram の XY チャートと同じ表です。',
+  candle: '株価などの、始値・高値・安値・終値を、ローソク足で見ます。上昇（終値が始値以上）は赤、下降は青です。日付は、1 行に 1 日です。',
+  waterfall: '増減を、累計でつないだ棒で見ます。「合計」の列に印を書いた行は、0 からの棒（増減が空なら、そこまでの累計）になります。',
+  errorbar: '平均などの値に、誤差（±）の範囲を重ねます。誤差の列を空にすると、棒（点）だけになります。',
+  dumbbell: '項目ごとの、前と後の値を、点と線で結んで比べます。',
+  polar: '項目ごとの値を、円の扇の長さ（面積）で見ます。月ごとの変化など、周期のあるデータに向きます。',
   combo: '棒と折れ線を重ねます。系列ごとに、棒か線かを選べます（既定は、1 つ目が棒・残りが線）。単位が違う値は、「線を右の軸にする」で別の目盛りにします。',
   line: '横軸（日付・数・ことば）に沿った値の変化を、線で見ます。系列の列（2 列目から、何列でも）が、1 本ずつの線になります。',
   area: '横軸に沿った値の変化を、面で見ます。系列の列（2 列目から、何列でも）を積み上げると、合計と内訳が分かります。',
@@ -566,6 +581,11 @@ $('btnCopyTable').onclick = async () => {       // 列の名前（役割の名�
   const t = rowsToText(grid), heads = colLabels(isWide() ? Math.max(2, usedCols()) : roles().length);
   status(t && (await api().copy_text(heads.join('\t') + '\n' + t)) ? '表をコピーしました（1 行目が列の名前です。Excel などに貼り付けられます）' : (t ? 'コピーできませんでした' : '表が空です'), 4000);
 };
+$('btnSample').onclick = () => {
+  const s = SAMPLES[kind]; recordUndo(cur().txt); cur().source = null; updateSource();
+  cur().hasHeader = true; $('hasHeader').checked = true;
+  setText(rowsToText([s.names].concat(s.rows))); refresh();
+};
 $('hasHeader').onchange = () => { cur().hasHeader = $('hasHeader').checked; applyHeaderClass(); refresh(); };
 
 // ---- 図の種類
@@ -599,10 +619,12 @@ function selectKind(k) {
   try { api().set_prefs({ kind: k }); } catch (e) { }
   clearGridMark(); cellSel = null; gridFocus = { r: 0, c: 0 };
   $('hasHeader').checked = cur().hasHeader;
-  textToGrid(cur().txt); renderGrid(); renderOpts(); refresh();
+  textToGrid(cur().txt); renderGrid(); updateSource(); renderOpts(); refresh();
 }
 function renderOpts() {
-  const defs = OPT_DEFS[kind].concat([{ k: 'title', label: '表題', type: 'text' }, { k: 'width', label: '幅（px）', type: 'size' }, { k: 'height', label: '高さ（px）', type: 'size' }]), o = cur().opts, box = $('opts');
+  const REF_KINDS = ['bar', 'line', 'area', 'scatter', 'combo'];
+  const refDefs = REF_KINDS.includes(kind) ? [{ k: 'refline', label: '基準線の値', type: 'num' }, { k: 'reflabel', label: '基準線の名前', type: 'text' }] : [];
+  const defs = OPT_DEFS[kind].concat(refDefs).concat([{ k: 'title', label: '表題', type: 'text' }, { k: 'width', label: '幅（px）', type: 'size' }, { k: 'height', label: '高さ（px）', type: 'size' }]), o = cur().opts, box = $('opts');
   box.innerHTML = '';
   for (const d of defs) {
     const l = document.createElement('label'); l.className = 'row' + (d.type === 'check' ? ' chk' : '');
@@ -610,9 +632,9 @@ function renderOpts() {
     let c;
     if (d.type === 'select') { c = document.createElement('select'); d.choices.forEach(([v, t]) => { const op = document.createElement('option'); op.value = v; op.textContent = t; c.appendChild(op); }); c.value = o[d.k] === undefined ? d.choices[0][0] : o[d.k]; }
     else if (d.type === 'check') { c = document.createElement('input'); c.type = 'checkbox'; c.checked = !!o[d.k]; }
-    else { c = document.createElement('input'); c.type = d.type === 'number' || d.type === 'size' ? 'number' : 'text'; c.value = o[d.k] === undefined ? '' : o[d.k]; if (d.type === 'number') { c.min = 2; c.max = 100; } else if (d.type === 'size') { c.min = 100; c.max = 4000; c.step = 10; c.placeholder = '640'.replace('640', d.k === 'width' ? '640' : '380'); c.title = 'コードに書き込む図の大きさ。Markdown に貼ったときも、この大きさで表示されます'; } else c.placeholder = '（なくてもよい）'; }
+    else { c = document.createElement('input'); c.type = d.type === 'number' || d.type === 'size' || d.type === 'num' ? 'number' : 'text'; c.value = o[d.k] === undefined ? '' : o[d.k]; if (d.type === 'number') { c.min = 2; c.max = 100; } else if (d.type === 'num') { c.step = 'any'; c.placeholder = '（なくてもよい）'; } else if (d.type === 'size') { c.min = 100; c.max = 4000; c.step = 10; c.placeholder = '640'.replace('640', d.k === 'width' ? '640' : '380'); c.title = 'コードに書き込む図の大きさ。Markdown に貼ったときも、この大きさで表示されます'; } else c.placeholder = '（なくてもよい）'; }
     c.id = 'opt_' + d.k;
-    c.addEventListener(d.type === 'text' || d.type === 'number' || d.type === 'size' ? 'input' : 'change', () => { o[d.k] = d.type === 'check' ? c.checked : (d.type === 'number' || d.type === 'size' ? (c.value === '' ? undefined : +c.value) : c.value); refresh(); });
+    c.addEventListener(['text', 'number', 'size', 'num'].includes(d.type) ? 'input' : 'change', () => { o[d.k] = d.type === 'check' ? c.checked : (['number', 'size', 'num'].includes(d.type) ? (c.value === '' ? undefined : +c.value) : c.value); refresh(); });
     if (d.type === 'check') { l.appendChild(c); l.appendChild(k); } else { l.appendChild(k); l.appendChild(c); }
     box.appendChild(l);
   }
@@ -627,7 +649,7 @@ let seriesSig = null;
 function renderSeriesTypes() {
   let host = $('seriesTypes');
   if (kind !== 'combo') { if (host) host.remove(); return; }
-  const n = Math.max(1, usedCols() - 1), hdr = cur().hasHeader && grid[0] ? grid[0] : [], names = Array.from({ length: n }, (_, i) => String((hdr[i + 1] || '')).trim() || '系列 ' + (i + 1));
+  const src = cur().source, n = src ? Math.max(1, src.cols.length - 1) : Math.max(1, usedCols() - 1), hdr = src ? src.cols : (cur().hasHeader && grid[0] ? grid[0] : []), names = Array.from({ length: n }, (_, i) => String((hdr[i + 1] || '')).trim() || '系列 ' + (i + 1));
   const sig = names.join('|') + '#' + (cur().opts.marks || []).join(',');
   if (host && sig === seriesSig) return;
   seriesSig = sig;
@@ -644,6 +666,16 @@ function renderSeriesTypes() {
   });
 }
 
+// ---- URL のデータ（表の代わりに、data の url を使っている間は、表を使えなくする）
+function updateSource() {
+  const src = cur().source, b = $('srcBanner');
+  b.hidden = !src; $('gridwrap').style.opacity = src ? '.4' : ''; $('gridwrap').style.pointerEvents = src ? 'none' : '';
+  if (!src) return;
+  b.textContent = 'URL のデータを使っています: ' + src.url;
+  const r = document.createElement('button'); r.textContent = '表に戻す'; r.title = 'URL の指定をやめて、表の入力に戻します';
+  r.onclick = () => { cur().source = null; updateSource(); refresh(); }; b.appendChild(r);
+  seriesSig = null;
+}
 // ---- 描画（入力 → Vega-Lite の仕様 → コード欄 → 図）
 const themeCache = {};
 async function themeConfig(name) {         // テーマの設定（config・背景）。同梱のテーマを、いったん描いて取り出す
@@ -670,8 +702,10 @@ function tableParts() {
 }
 async function draw() {
   renderSeriesTypes();
-  const my = ++seq, p = tableParts();
-  const res = await api().build(kind, p.names, p.rows, cur().opts);
+  const my = ++seq, src = cur().source;
+  let res;
+  if (src) res = await api().build_url(kind, src.url, src.cols, src.types, cur().opts);
+  else { const p = tableParts(); res = await api().build(kind, p.names, p.rows, cur().opts); }
   if (my !== seq) return;
   $('warns').innerHTML = (res.warnings || []).map(w => `<div class="w">${esc(w)}</div>`).join('');
   if (!res.spec) { lastSpec = null; $('code').value = ''; clearChart(res.error || '左の表に値を入れると、ここにグラフが出ます。'); return; }
@@ -717,7 +751,7 @@ $('btnSavePng').onclick = async () => { if (!lastSpec) return; const url = await
 
 // ---- 入力の保存・読み込み（JSON）
 $('btnSaveInput').onclick = async () => {
-  const data = { format: 'HandyChart-input', version: 1, kind, text: cur().txt, hasHeader: cur().hasHeader, opts: cur().opts };
+  const data = { format: 'HandyChart-input', version: 1, kind, text: cur().txt, hasHeader: cur().hasHeader, opts: cur().opts, source: cur().source || null };
   saved(await api().save_text('json', 'chart_input_' + kind + '.json', JSON.stringify(data, null, 2)));
 };
 $('btnLoadInput').onclick = async () => {
@@ -726,21 +760,23 @@ $('btnLoadInput').onclick = async () => {
   if (!r.path) return;
   const d = r.data;
   if (!KINDS[d.kind]) { status('知らない種類のデータです: ' + d.kind, 6000); return; }
-  store[d.kind] = { txt: d.text || '', hasHeader: d.hasHeader !== false, opts: Object.assign(deep(KINDS[d.kind].opts), d.opts || {}) };
+  store[d.kind] = { txt: d.text || '', hasHeader: d.hasHeader !== false, opts: Object.assign(deep(KINDS[d.kind].opts), d.opts || {}), source: d.source && d.source.url ? { url: String(d.source.url), cols: d.source.cols || [], types: d.source.types || [] } : null };
   undoStacks[d.kind] = { undo: [], redo: [], key: null, at: 0 };
   selectKind(d.kind); status('読み込みました: ' + r.path, 5000);
 };
 
 // ---- 取り込み（CSV ファイル・貼り付け）: 列を選んで、表へ入れる
 let imp = { text: '', info: null, t: null };
-function openImport(text, title, paste) {
-  imp = { text: text || '', info: null, t: null };
+function openImport(text, title, paste, url) {
+  imp = { text: text || '', info: null, t: null, url: !!url };
   $('impTitle').textContent = title; $('impPasteBox').hidden = !paste; $('ptext').value = '';
+  $('impUrlBox').hidden = !url; $('impHeader').parentElement.hidden = !!url;
+  if (url) { $('impInfo').textContent = ''; $('impMap').innerHTML = ''; $('sampleTbl').innerHTML = ''; $('impOk').disabled = true; $('importDlg').showModal(); $('impUrl').focus(); return; }
   $('importDlg').showModal();
   if (paste) { $('ptext').focus(); api().read_text().then(t => { if (t && !$('ptext').value) { $('ptext').value = t; analyzeImport(t); } }); }
   else analyzeImport(text);
 }
-async function analyzeImport(text) { imp.text = text; imp.info = await api().analyze(text); $('impHeader').checked = imp.info.has_header; renderMap(); }
+async function analyzeImport(text) { imp.text = text; imp.info = await api().analyze(text); $('impHeader').checked = imp.url ? true : imp.info.has_header; renderMap(); }
 async function renderMap() {
   const info = imp.info, box = $('impMap'); box.innerHTML = '';
   if (!info || !info.ncols) { $('impInfo').textContent = '表を読み取れませんでした。'; $('impOk').disabled = true; $('sampleTbl').innerHTML = ''; return; }
@@ -774,11 +810,24 @@ async function renderMap() {
 $('impHeader').onchange = renderMap;
 $('ptext').addEventListener('input', () => analyzeImport($('ptext').value));
 $('impCancel').onclick = () => $('importDlg').close();
+$('impFetch').onclick = async () => {
+  const url = $('impUrl').value.trim();
+  $('impInfo').textContent = '読み込んでいます…'; $('impOk').disabled = true;
+  const r = await api().fetch_csv(url);
+  if (r.error) { $('impInfo').textContent = r.error; return; }
+  imp.urlValue = url; await analyzeImport(r.text);
+};
+$('impUrl').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('impFetch').click(); } });
 $('impOk').onclick = () => {
   const t = imp.t; if (!t) return;
   let sel = [...$('impMap').querySelectorAll('select')].map(s => +s.value);
   const hdr = $('impHeader').checked;
   if (isWide()) sel = sel.concat([...$('impMap').querySelectorAll('input[type=checkbox]')].filter(c => c.checked).map(c => +c.value).filter(i => i !== sel[0]));
+  if (imp.url) {          // URL のまま使う: 表には取り込まず、列の名前と種類だけ覚える
+    cur().source = { url: imp.urlValue, cols: sel.map(i => (i >= 0 ? t.names[i] : '')), types: sel.map(i => (i >= 0 ? imp.info.types[i] : '')) };
+    updateSource(); refresh(); $('importDlg').close(); status('URL のデータを使います（表には取り込みません）', 5000); return;
+  }
+  cur().source = null; updateSource();
   recordUndo(cur().txt);
   const body = t.rows.map(r => sel.map(i => (i >= 0 ? (r[i] || '') : '')));
   const head = sel.map(i => (i >= 0 ? t.names[i] : ''));
@@ -786,6 +835,7 @@ $('impOk').onclick = () => {
   setText(rowsToText(hdr ? [head].concat(body) : body)); refresh();
   $('importDlg').close(); status(`${t.rows.length} 行を取り込みました`, 4000);
 };
+$('btnUrl').onclick = () => openImport('', 'URL の CSV を使う', false, true);
 $('btnCsv').onclick = async () => {
   const r = await api().open_table();
   if (r.error) { status(r.error, 6000); return; }

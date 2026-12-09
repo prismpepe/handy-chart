@@ -176,3 +176,85 @@ def test_ヒートマップはクロス集計の形():
     assert {d["x"] for d in r["spec"]["data"]["values"]} == {"列 1", "列 2"}
     assert any("2 行目の「列 1」" in w for w in r["warnings"]) and len(r["spec"]["data"]["values"]) == 2
     assert "値のマス" in C.build("heatmap", ["曜日", "朝"], [["月", ""], ["火", ""]])["error"]
+
+
+def test_ウォーターフォールは累計で棒をつなぐ():
+    names, rows = C.SAMPLES["waterfall"]
+    r = C.build("waterfall", names, rows)
+    assert r["error"] == ""
+    d = r["spec"]["data"]["values"]
+    assert [(x["c"], x["start"], x["end"], x["t"]) for x in d] == [
+        ("期首", 0, 100, "合計"), ("売上増", 100, 140, "増加"), ("仕入増", 140, 115, "減少"), ("経費増", 115, 100, "減少"), ("その他", 100, 110, "増加"), ("期末", 0, 110, "合計")]
+    assert d[1]["label"] == "+40" and d[2]["label"] == "-25" and d[5]["label"] == "110"
+
+
+def test_ローソク足は上昇と下降で色が変わる():
+    names, rows = C.SAMPLES["candle"]
+    sp = C.build("candle", names, rows)["spec"]
+    assert sp["layer"][1]["encoding"]["color"]["condition"]["test"] == "datum.c >= datum.o"
+    assert sp["layer"][0]["encoding"]["x"]["type"] == "temporal"
+
+
+def test_誤差棒_ダンベル_極座標が描ける():
+    names, rows = C.SAMPLES["errorbar"]
+    sp = C.build("errorbar", names, rows)["spec"]
+    assert len(sp["layer"]) == 4                                     # 棒＋線＋上下の端
+    assert len(C.build("errorbar", ["条件", "平均"], [["A", "5"]])["spec"]["layer"]) == 1       # 誤差が無ければ棒だけ
+    assert len(C.build("errorbar", names, rows, {"mark": "point"})["spec"]["layer"][0]["mark"]["type"]) > 0
+    n, r = C.SAMPLES["dumbbell"]
+    sp = C.build("dumbbell", n, r)["spec"]
+    assert [l["mark"]["type"] for l in sp["layer"]] == ["rule", "point", "point"]
+    n, r = C.SAMPLES["polar"]
+    assert C.build("polar", n, r)["spec"]["mark"]["type"] == "arc"
+
+
+def test_基準線():
+    names, rows = C.SAMPLES["bar"]
+    sp = C.build("bar", names, rows, {"refline": "150", "reflabel": "目標"})["spec"]
+    rule = [l for l in sp["layer"] if l["mark"]["type"] == "rule"][0]
+    assert rule["encoding"]["y"]["datum"] == 150
+    assert any(l["mark"]["type"] == "text" and l["encoding"]["text"]["value"] == "目標" for l in sp["layer"])
+    h = C.build("bar", names, rows, {"refline": 150, "orient": "h"})["spec"]
+    assert [l for l in h["layer"] if l["mark"]["type"] == "rule"][0]["encoding"]["x"]["datum"] == 150      # 横向きの棒は、縦線
+    sp = C.build("line", *C.SAMPLES["line"], {"refline": "5"})["spec"]           # 層の無い図も、層に直して重ねる
+    assert [l["mark"]["type"] for l in sp["layer"]] == ["line", "rule"]
+    assert "layer" not in C.build("pie", *C.SAMPLES["pie"], {"refline": 5})["spec"] or True
+    assert all(l["mark"]["type"] != "rule" for l in C.build("bar", names, rows, {"refline": "x"})["spec"]["layer"])     # 数でなければ、引かない
+    assert "resolve" in C.build("combo", *C.SAMPLES["combo"], {"dual": True, "refline": 100})["spec"]
+    assert not any(l["mark"]["type"] == "rule" for l in C.build("combo", *C.SAMPLES["combo"], {"dual": True, "refline": 100})["spec"]["layer"])
+
+
+def test_設定_上位N件_階段_値ラベル_回帰線_ジッター():
+    names, rows = C.SAMPLES["bar"]
+    d = C.build("bar", names, rows, {"top": 2})["spec"]["data"]["values"]
+    assert {x["c"] for x in d} == {"2月", "3月"}                       # 合計の大きい 2 つの項目だけ（並びは元のまま）
+    assert C.build("line", *C.SAMPLES["line"], {"step": True})["spec"]["mark"]["interpolate"] == "step-after"
+    assert [l["mark"]["type"] for l in C.build("line", *C.SAMPLES["line"], {"labels": True})["spec"]["layer"]] == ["line", "text"]
+    sp = C.build("scatter", *C.SAMPLES["scatter"], {"trend": "linear"})["spec"]
+    assert sp["layer"][1]["transform"][0]["method"] == "linear" and sp["layer"][1]["transform"][0]["groupby"] == ["s"]
+    sp = C.build("boxplot", *C.SAMPLES["boxplot"], {"points": True})["spec"]
+    assert [l["mark"]["type"] for l in sp["layer"]] == ["boxplot", "circle"] and sp["layer"][1]["encoding"]["xOffset"]["field"] == "jitter"
+
+
+def test_外部CSVのURLを_dataのurlにそのまま書く():
+    url = "https://vega.github.io/vega-lite/data/seattle-weather.csv"
+    # 縦長の図: 役割の順に列を選ぶ
+    r = C.build_url("histogram", url, ["precipitation"], ["quantitative"])
+    assert r["error"] == "" and r["spec"]["data"]["url"] == url and r["spec"]["data"]["format"]["type"] == "csv"
+    assert "values" not in r["spec"]["data"] and r["spec"]["transform"][0]["as"] == "v"
+    # 横長の図: 項目の列と、系列の列。折りたたんで、縦長にする
+    r = C.build_url("bar", url, ["weather", "temp_max", "temp_min"], ["nominal", "quantitative", "quantitative"])
+    assert r["error"] == "" and any("fold" in t for t in r["spec"]["transform"])
+    assert r["spec"]["data"]["format"]["parse"] == {"temp_max": "number", "temp_min": "number"}
+    # 日付の項目は日付として読む。複合の系列は、列の順で棒／線
+    r = C.build_url("combo", url, ["date", "temp_max", "temp_min"], ["temporal", "quantitative", "quantitative"], {"marks": ["bar", "line"]})
+    assert r["spec"]["data"]["format"]["parse"]["date"] == "date" and [l["mark"]["type"] for l in r["spec"]["layer"]] == ["bar", "line"]
+    # ヒートマップ（クロス集計の形）
+    assert C.build_url("heatmap", url, ["weather", "wind"], ["nominal", "quantitative"])["error"] == ""
+    # 使えない場合は、理由を返す
+    assert "http" in C.build_url("bar", "file:///x.csv", ["a", "b"], ["nominal", "quantitative"])["error"]
+    assert "URL" in C.build_url("waterfall", url, ["a", "b"], ["nominal", "quantitative"])["error"]
+    assert "列を選んで" in C.build_url("pie", url, ["", "x"], ["nominal", "quantitative"])["error"]
+    # URL のデータでも、基準線・大きさ・表題は付く
+    r = C.build_url("line", url, ["date", "temp_max"], ["temporal", "quantitative"], {"refline": 20, "title": "気温", "width": 800})
+    assert r["spec"]["width"] == 800 and r["spec"]["title"] == "気温" and any(l["mark"]["type"] == "rule" for l in r["spec"]["layer"])

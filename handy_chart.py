@@ -170,6 +170,26 @@ class Api:
         text, enc = C.decode_bytes(data)
         return {"path": path, "name": os.path.basename(path), "text": text, "encoding": enc}
 
+    def fetch_csv(self, url):
+        """URL の CSV を、列の確認用に読む（図のデータは、表へ取り込まず、URL のまま使う）。戻り値は {name, text, encoding} か {error}。"""
+        import urllib.request
+        url = str(url or "").strip()
+        if not C.URL_RE.match(url):
+            return {"error": "http:// か https:// で始まる URL を指定してください"}
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "HandyChart"})
+            with urllib.request.urlopen(req, timeout=20) as r:
+                data = r.read(MAX_FILE + 1)
+        except Exception as e:
+            return {"error": "読み込めませんでした: %s" % e}
+        if len(data) > MAX_FILE:
+            return {"error": "大きすぎるファイルです（20MB まで）"}
+        text, enc = C.decode_bytes(data)
+        return {"name": url.rsplit("/", 1)[-1] or url, "text": text, "encoding": enc}
+
+    def build_url(self, kind, url, cols, coltypes, opts):
+        return C.build_url(kind, url, cols or [], coltypes or [], opts or {})
+
     def copy_text(self, text):
         try:
             clipboard.set_text(str(text))

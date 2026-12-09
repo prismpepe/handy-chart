@@ -57,7 +57,7 @@ def drive():
     time.sleep(4)
     check("起動すると、棒グラフのサンプルが描かれる", drawn(), True)
     check("見出し（月・東京・大阪）が、軸の題と、系列の名前（凡例）に出る", [t in js("document.getElementById('chart').textContent") for t in ('月', '系列', '東京', '大阪')], [True] * 4)
-    for k in ('bar', 'combo', 'line', 'area', 'scatter', 'pie', 'histogram', 'boxplot', 'heatmap'):
+    for k in ('bar', 'combo', 'line', 'area', 'scatter', 'pie', 'histogram', 'boxplot', 'heatmap', 'candle', 'waterfall', 'errorbar', 'dumbbell', 'polar'):
         tab(k); time.sleep(.6)
         ok = drawn()
         err = js("document.getElementById('perr').textContent")
@@ -174,6 +174,41 @@ def drive():
     tab('heatmap'); time.sleep(.8)
     check("ヒートマップ: 表の列名は「縦の項目（1 列目）／横の項目 1…」", js("[...document.querySelectorAll('#grid thead th[data-c], #grid thead th')].slice(1, 4).map(t => t.textContent).join('/')"), '縦の項目（1 列目）/横の項目 1/横の項目 2')
     check("ヒートマップ: マス（5 行 × 3 列 = 15）が値になり、図に出る", [js("JSON.parse(document.getElementById('code').value).data.values.length"), drawn()], [15, True])
+    tab('pie'); time.sleep(.5)
+    # 基準線・近似線など、設定の追加
+    tab('bar'); time.sleep(.5)
+    js("var o = document.getElementById('opt_refline'); o.value = '140'; o.dispatchEvent(new Event('input')); var n = document.getElementById('opt_reflabel'); n.value = '目標'; n.dispatchEvent(new Event('input')); null"); time.sleep(1)
+    check("棒グラフに、基準線（点線と名前）を引ける", [js("JSON.parse(document.getElementById('code').value).layer.map(l => l.mark.type).join(',')"), '目標' in js("document.getElementById('chart').textContent")], ['bar,rule,text', True])
+    js("var o = document.getElementById('opt_refline'); o.value = ''; o.dispatchEvent(new Event('input')); null"); time.sleep(.5)
+    tab('scatter'); time.sleep(.5)
+    js("var o = document.getElementById('opt_trend'); o.value = 'linear'; o.dispatchEvent(new Event('change')); null"); time.sleep(1.2)
+    check("散布図に、近似線（直線）を重ねられる", [js("JSON.parse(document.getElementById('code').value).layer[1].transform[0].method"), drawn()], ['linear', True])
+    js("var o = document.getElementById('opt_trend'); o.value = 'none'; o.dispatchEvent(new Event('change')); null"); time.sleep(.5)
+    tab('waterfall'); time.sleep(.8)
+    check("ウォーターフォール: 期首から期末まで、累計でつながる（6 本の棒）", [js("JSON.parse(document.getElementById('code').value).data.values.map(d => d.end).join(',')"), drawn()], ['100,140,115,100,110,110', True])
+    tab('pie'); time.sleep(.5)
+    # サンプルボタン（表に戻る）
+    tab('pie'); time.sleep(.5)
+    js("var b = document.getElementById('btnClear'); b.click(); null"); time.sleep(.5)
+    js("document.getElementById('btnSample').click(); null"); time.sleep(1)
+    check("「サンプルを入れる」で、表にサンプルが入り、図が描かれる", [js("grid.length"), drawn()], [5, True])
+    # 外部の CSV を、data の url にそのまま書く（ネットワークが無いときは、この確認だけ飛ばす）
+    URL = "https://vega.github.io/vega-lite/data/seattle-weather.csv"
+    js("window.__f = null; window.pywebview.api.fetch_csv(%s).then(r => { window.__f = r; }); null" % json.dumps(URL))
+    wait("window.__f !== null", 30)
+    fetched = js("window.__f")
+    if fetched and not fetched.get('error'):
+        tab('histogram'); time.sleep(.6)
+        js("openImport('', 'URL', false, true); document.getElementById('impUrl').value = %s; document.getElementById('impFetch').click(); null" % json.dumps(URL))
+        wait("document.querySelectorAll('#impMap select').length > 0", 30)
+        js("document.querySelector('#impMap select').value = '1'; null")      # precipitation
+        js("document.getElementById('impOk').click(); null"); time.sleep(3)
+        check("URL の CSV: コードの data は url で、values は無い", js("(() => { const d = JSON.parse(document.getElementById('code').value).data; return [d.url, 'values' in d].join('|'); })()"), URL + '|false')
+        check("URL の CSV: 図が描かれ、表は使えない状態になる", [drawn(), js("document.getElementById('gridwrap').style.pointerEvents"), js("document.getElementById('srcBanner').hidden")], [True, 'none', False])
+        js("document.querySelector('#srcBanner button').click(); null"); time.sleep(1)
+        check("「表に戻す」で、表の入力に戻る", [js("'url' in JSON.parse(document.getElementById('code').value).data"), js("document.getElementById('srcBanner').hidden")], [False, True])
+    else:
+        print('（ネットワークが使えないため、URL の CSV の確認は飛ばしました）', flush=True)
     tab('pie'); time.sleep(.5)
     # 数値でない行は警告
     js("var i = document.querySelector('#grid input[data-r=\"1\"][data-c=\"1\"]'); i.value = 'あ'; i.dispatchEvent(new Event('input', {bubbles: true})); null"); time.sleep(.8)
