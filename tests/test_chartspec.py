@@ -285,3 +285,24 @@ def test_URLの棒グラフで_数値の列を階級に分けて件数を数え�
     assert r["error"] == ""
     e = r["spec"]["encoding"]
     assert e["x"]["bin"] == {"maxbins": 10} and e["y"]["aggregate"] == "count" and not any("aggregate" in t for t in r["spec"]["transform"])
+
+
+def test_外部JSONも_dataのurlで使える():
+    url = "https://vega.github.io/vega-lite/data/movies.json"
+    assert C.url_format(url) == "json" and C.url_format(url + "?a=1") == "json" and C.url_format("https://x/a.csv") == "csv"
+    r = C.build_url("bar", url, ["IMDB Rating"], ["quantitative"], {"bin": 10, "agg": "count"})
+    assert r["error"] == "" and r["spec"]["data"]["format"]["type"] == "json" and r["spec"]["encoding"]["x"]["bin"] == {"maxbins": 10}
+    # 欠損（null）は 0 にしない
+    r = C.build_url("histogram", url, ["IMDB Rating"], ["quantitative"])
+    assert "isValid" in r["spec"]["transform"][0]["calculate"]
+    # 散布図: 色の数値を階級に分ける
+    cars = "https://vega.github.io/vega-lite/data/cars.json"
+    r = C.build_url("scatter", cars, ["Horsepower", "Miles_per_Gallon", "Acceleration"], ["quantitative"] * 3, {"bin": 5})
+    assert r["error"] == "" and r["spec"]["encoding"]["color"]["bin"] == {"maxbins": 5}
+    # JSON → 列の確認用 CSV
+    t = C.json_to_csv('[{"a": 1, "b": "x,y", "c": null, "d": {"e": 1}}, {"a": 2, "b": "z", "c": 3}]')
+    assert t.splitlines() == ["a,b,c", '1,"x,y",', "2,z,3"]
+    assert C.json_to_csv('{"rows": [{"a": 1}]}').splitlines() == ["a", "1"]
+    import pytest
+    with pytest.raises(ValueError):
+        C.json_to_csv('{"a": 1}')

@@ -107,7 +107,7 @@ dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1
     <p class="hint" id="kHint"></p>
     <div class="bar">
       <button id="btnCsv" class="primary" title="CSV・TSV・テキストのファイルを読み込みます（この画面へドラッグしても読み込めます）">CSV を開く…</button>
-      <button id="btnUrl" title="ネット上の CSV を、URL のまま図のデータにします（コードに url が入るので、Markdown に貼っても同じデータを読みます）">URL の CSV を使う…</button>
+      <button id="btnUrl" title="ネット上の CSV を、URL のまま図のデータにします（コードに url が入るので、Markdown に貼っても同じデータを読みます）">URL の CSV・JSON を使う…</button>
       <button id="btnSample">サンプルを入れる</button>
       <button id="btnClear">表を空にする</button>
       <button id="btnCopyTable" title="列の名前（項目・値・系列など）を 1 行目につけて、表の全行をコピーします。Excel などに貼り付けられます">表をコピーする</button>
@@ -145,7 +145,7 @@ dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1
 
 <dialog id="importDlg">
   <h3 id="impTitle">表を取り込む</h3>
-  <div id="impUrlBox" hidden><p class="hint" style="margin:0 0 4px">CSV の URL（http:// か https://）を入れます。図のデータは URL のままで、表には取り込みません。1 行目は、列の名前（見出し）にします。</p><div style="display:flex;gap:6px"><input type="text" id="impUrl" style="flex:1" placeholder="https://…/data.csv" spellcheck="false"><button id="impFetch" class="primary">読み込む</button></div></div>
+  <div id="impUrlBox" hidden><p class="hint" style="margin:0 0 4px">CSV か JSON（レコードの配列）の URL（http:// か https://）を入れます。図のデータは URL のままで、表には取り込みません。CSV は、1 行目を列の名前（見出し）にします。</p><div style="display:flex;gap:6px"><input type="text" id="impUrl" style="flex:1" placeholder="https://…/data.csv" spellcheck="false"><button id="impFetch" class="primary">読み込む</button></div></div>
   <div id="impPasteBox"><p class="hint" style="margin:0 0 4px">Excel などでコピーした表を、ここへ貼り付けてください。</p><textarea id="ptext" spellcheck="false"></textarea></div>
   <p class="hint" id="impInfo" style="margin:6px 0"></p>
   <label class="row chk"><input type="checkbox" id="impHeader"> 1 行目は見出し</label>
@@ -625,6 +625,7 @@ function renderOpts() {
   const REF_KINDS = ['bar', 'line', 'area', 'scatter', 'combo'];
   const refDefs = REF_KINDS.includes(kind) ? [{ k: 'refline', label: '基準線の値', type: 'num' }, { k: 'reflabel', label: '基準線の名前', type: 'text' }] : [];
   const srcDefs = cur().source && KINDS[kind].agg_ok ? [{ k: 'agg', label: '集計（値）', type: 'select', choices: [['', 'しない'], ['sum', '合計'], ['mean', '平均'], ['median', '中央値'], ['min', '最小'], ['max', '最大'], ['count', '件数']] }, { k: 'timeunit', label: '日付のまとめ方', type: 'select', choices: [['', 'しない'], ['year', '年'], ['yearmonth', '年月'], ['month', '月（1〜12 月）'], ['day', '曜日'], ['hours', '時']] }] : [];
+  if (cur().source && kind === 'scatter') srcDefs.push({ k: 'bin', label: '色（数値）を階級に分ける（階級数）', type: 'num' });
   if (cur().source && kind === 'bar') srcDefs.push({ k: 'bin', label: '横軸の数値を階級に分ける（階級数）', type: 'num' });
   const defs = srcDefs.concat(OPT_DEFS[kind]).concat(refDefs).concat([{ k: 'title', label: '表題', type: 'text' }, { k: 'width', label: '幅（px）', type: 'size' }, { k: 'height', label: '高さ（px）', type: 'size' }]), o = cur().opts, box = $('opts');
   box.innerHTML = '';

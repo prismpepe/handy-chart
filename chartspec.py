@@ -317,6 +317,34 @@ def _sort_by(spec, key):
             _sort_by(v, key)
 
 
+def url_format(url):
+    """URL の末尾（? の前）が .json なら json、それ以外は csv として読む。"""
+    return "json" if re.search(r"\.json$", str(url).split("?")[0].split("#")[0], re.I) else "csv"
+
+
+def json_to_csv(text):
+    """外部の JSON（レコードの配列、または、配列を 1 つ持つオブジェクト）を、列の確認用の CSV 文字にする。入れ子の値は読み飛ばす。"""
+    data = json.loads(text)
+    if isinstance(data, dict):
+        lists = [v for v in data.values() if isinstance(v, list)]
+        if len(lists) != 1:
+            raise ValueError("レコードの配列（[{...}, {...}]）の形の JSON だけに対応しています")
+        data = lists[0]
+    if not isinstance(data, list) or not data or not all(isinstance(r, dict) for r in data[:50]):
+        raise ValueError("レコードの配列（[{...}, {...}]）の形の JSON だけに対応しています")
+    cols = []
+    for r in data[:300]:
+        for k, v in r.items():
+            if k not in cols and not isinstance(v, (dict, list)):
+                cols.append(k)
+    out = io.StringIO()
+    w = csv.writer(out, lineterminator=chr(10))
+    w.writerow(cols)
+    for r in data:
+        w.writerow(["" if r.get(c) is None else r.get(c) for c in cols])
+    return out.getvalue()
+
+
 def _bin_count(opts):
     try:
         return max(0, min(int(opts.get("bin") or 0), 100))
@@ -344,6 +372,8 @@ def build_url(kind, url, cols, coltypes, opts=None, groups=None):
     agg = opts.get("agg") if kind in AGG_KINDS and opts.get("agg") in AGG_OPS else None
     tu = opts.get("timeunit") if kind in AGG_KINDS and opts.get("timeunit") in TIME_UNITS else None
     nbin = _bin_count(opts) if kind == "bar" else 0
+    nbin_color = _bin_count(opts) if kind == "scatter" else 0
+    fmt = url_format(url)
     warns, transform, titles, types, used, targets = [], [], {}, {}, [], []
     parse = {c: ("number" if t == "quantitative" else "date") for c, t in ctype.items() if t in ("quantitative", "temporal")}
     for key, label, req, vt in roles:
@@ -361,7 +391,7 @@ def build_url(kind, url, cols, coltypes, opts=None, groups=None):
             typ = "quantitative"
         types[key] = typ
         if typ == "quantitative":
-            transform.append({"calculate": "toNumber(%s)" % q(col), "as": key})
+            transform.append({"calculate": "isValid(%s) ? toNumber(%s) : null" % (q(col), q(col)), "as": key})
             if req:
                 transform.append({"filter": ok_num(key)})
         elif tu and key != "v" and ctype.get(col) == "temporal":       # 日付を「月」などにまとめる（並べ替え用の数も作る）
@@ -381,7 +411,7 @@ def build_url(kind, url, cols, coltypes, opts=None, groups=None):
         enc = {"x": {"field": "c", "type": "quantitative", "bin": {"maxbins": nbin}, "title": titles["c"]}, "y": y}
         if "s" in used:
             enc["color"] = {"field": "s", "type": "nominal", "title": titles.get("s", "系列")}
-        spec = {"mark": {"type": "bar", "tooltip": True}, "encoding": enc, "data": {"url": url, "format": {"type": "csv", **({"parse": parse} if parse else {})}}, "transform": transform}
+        spec = {"mark": {"type": "bar", "tooltip": True}, "encoding": enc, "data": {"url": url, "format": {"type": fmt, **({"parse": parse} if parse else {})}}, "transform": transform}
         return {"spec": _finish(kind, spec, opts), "warnings": warns, "error": ""}
     if tu and not targets:
         warns.append("日付のまとめ方は、日付の列にだけ使えます（日付の列が選ばれていません）")
@@ -416,7 +446,9 @@ def build_url(kind, url, cols, coltypes, opts=None, groups=None):
         return _fail("図を作れませんでした: %s" % e)
     for key in targets:
         _sort_by(spec, key)
-    spec["data"] = {"url": url, "format": {"type": "csv", **({"parse": parse} if parse else {})}}
+    if kind == "scatter" and nbin_color and types.get("s") == "quantitative" and "color" in spec.get("encoding", {}):
+        spec["encoding"]["color"]["bin"] = {"maxbins": nbin_color}          # 色の数値を階級に分ける
+    spec["data"] = {"url": url, "format": {"type": fmt, **({"parse": parse} if parse else {})}}
     spec["transform"] = transform + spec.get("transform", [])
     return {"spec": _finish(kind, spec, opts), "warnings": warns, "error": ""}
 

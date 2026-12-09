@@ -223,6 +223,26 @@ def drive():
         js("var o = document.getElementById('opt_agg'); o.value = 'count'; o.dispatchEvent(new Event('change')); var b = document.getElementById('opt_bin'); b.value = '10'; b.dispatchEvent(new Event('input')); null"); time.sleep(3)
         check("URL の CSV: 棒グラフで、降水量を階級に分けた件数が描かれる", [js("JSON.parse(document.getElementById('code').value).encoding.x.bin.maxbins"), drawn()], [10, True])
         js("document.querySelector('#srcBanner button').click(); null"); time.sleep(1)
+        # 外部の JSON（Vega-Lite の例と同じ 2 つ）
+        J1 = "https://vega.github.io/vega-lite/data/movies.json"
+        tab('bar'); time.sleep(.6)
+        js("openImport('', 'URL', false, true); document.getElementById('impUrl').value = %s; document.getElementById('impFetch').click(); null" % json.dumps(J1))
+        wait("document.querySelectorAll('#impMap select').length > 0", 40)
+        js("var s = document.querySelectorAll('#impMap select'); var o = [...s[0].options].find(x => x.textContent.startsWith('IMDB Rating')); s[0].value = o.value; s[1].value = '-1'; if (s[2]) s[2].value = '-1'; null")
+        js("document.getElementById('impOk').click(); null"); time.sleep(2)
+        js("var o = document.getElementById('opt_agg'); o.value = 'count'; o.dispatchEvent(new Event('change')); var b = document.getElementById('opt_bin'); b.value = '10'; b.dispatchEvent(new Event('input')); null"); time.sleep(4)
+        check("外部の JSON: IMDB Rating の階級別の件数が描かれる", [js("JSON.parse(document.getElementById('code').value).data.format.type"), drawn()], ['json', True])
+        js("document.querySelector('#srcBanner button').click(); null"); time.sleep(1)
+        J2 = "https://vega.github.io/vega-lite/data/cars.json"
+        tab('scatter'); time.sleep(.6)
+        js("openImport('', 'URL', false, true); document.getElementById('impUrl').value = %s; document.getElementById('impFetch').click(); null" % json.dumps(J2))
+        wait("document.querySelectorAll('#impMap select').length > 0", 40)
+        js("""var s = document.querySelectorAll('#impMap select'); var pick = (i, n) => { var o = [...s[i].options].find(x => x.textContent.startsWith(n)); s[i].value = o.value; };
+              pick(0, 'Horsepower'); pick(1, 'Miles_per_Gallon'); pick(2, 'Acceleration'); null""")
+        js("document.getElementById('impOk').click(); null"); time.sleep(2)
+        js("var b = document.getElementById('opt_bin'); b.value = '4'; b.dispatchEvent(new Event('input')); null"); time.sleep(4)
+        check("外部の JSON: 散布図の色（数値）を階級に分けて描ける", [js("JSON.parse(document.getElementById('code').value).encoding.color.bin.maxbins"), drawn()], [4, True])
+        js("document.querySelector('#srcBanner button').click(); null"); time.sleep(1)
         tab('histogram'); time.sleep(.6)
         js("document.querySelector('#srcBanner button').click(); null"); time.sleep(1)
         check("「表に戻す」で、表の入力に戻る", [js("'url' in JSON.parse(document.getElementById('code').value).data"), js("document.getElementById('srcBanner').hidden")], [False, True])

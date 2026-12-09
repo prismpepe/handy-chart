@@ -188,6 +188,11 @@ class Api:
         if len(data) > MAX_FILE:
             return {"error": "大きすぎるファイルです（20MB まで）"}
         text, enc = C.decode_bytes(data)
+        if C.url_format(url) == "json":
+            try:
+                text = C.json_to_csv(text)
+            except ValueError as e:
+                return {"error": "JSON を読み取れませんでした: %s" % e}
         return {"name": url.rsplit("/", 1)[-1] or url, "text": text, "encoding": enc}
 
     def build_url(self, kind, url, cols, coltypes, opts, groups=None):
