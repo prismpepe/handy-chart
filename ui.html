@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>__APP_NAME__</title>
+<style>
+:root { --bg: #fff; --fg: #1f2933; --muted: #6b7785; --border: #d5dbe3; --panel: #f5f7fa; --accent: #2f6fe4; --head: #e8eefb; --err: #b42318; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; font: 14px/1.5 "Yu Gothic UI", "Meiryo UI", sans-serif; color: var(--fg); background: var(--bg); }
+body { display: flex; flex-direction: column; }
+button, select, input { font: inherit; color: inherit; }
+button { border: 1px solid var(--border); background: #fff; border-radius: 6px; padding: 4px 12px; cursor: pointer; }
+button:hover:not(:disabled) { background: var(--panel); }
+button:disabled { color: #aab2bd; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+#toolbar { display: flex; align-items: flex-end; gap: 4px; padding: 8px 12px 0; background: var(--panel); border-bottom: 1px solid var(--border); }
+#tabs { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
+#tabs .tab { border: 1px solid var(--border); border-bottom: none; border-radius: 8px 8px 0 0; background: #eceff4; padding: 6px 16px; margin-bottom: -1px; color: var(--muted); }
+#tabs .tab.on { background: var(--bg); color: var(--fg); border-top: 3px solid var(--accent); padding-top: 4px; font-weight: bold; }
+#btnAbout { align-self: center; margin-bottom: 4px; }
+#main { flex: 1; min-height: 0; display: flex; }
+#left { width: 460px; min-width: 300px; display: flex; flex-direction: column; gap: 8px; padding: 12px; overflow: auto; border-right: 1px solid var(--border); }
+#left h2 { margin: 0; font-size: 18px; }
+.hint { color: var(--muted); font-size: 12px; margin: 0; }
+.bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#gridwrap { border: 1px solid var(--border); border-radius: 6px; overflow: auto; max-height: 46vh; background: #fff; }
+#grid { border-collapse: collapse; width: 100%; }
+#grid th, #grid td { border: 1px solid var(--border); padding: 0; }
+#grid th.rn { width: 34px; background: var(--panel); color: var(--muted); font-weight: normal; font-size: 12px; text-align: center; }
+#grid th.rn.sel { background: var(--head); }
+#grid thead th { background: var(--head); }
+#grid input { width: 100%; border: none; background: transparent; padding: 4px 6px; min-width: 90px; outline: none; }
+#grid thead input { font-weight: bold; text-align: center; }
+#grid thead .role { display: block; font-size: 11px; color: var(--muted); text-align: center; padding-top: 2px; }
+#grid td:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+#opts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; align-items: center; }
+#opts label.k { color: var(--muted); font-size: 13px; }
+#opts input[type=text], #opts select { width: 100%; padding: 3px 6px; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+#warns { color: #92400e; font-size: 12px; }
+#warns .w { background: #fef3c7; border-radius: 4px; padding: 2px 6px; margin-top: 2px; }
+#right { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#preview { flex: 1; min-height: 0; padding: 12px; position: relative; overflow: auto; }
+#chart { width: 100%; height: 100%; }
+#perr { position: absolute; left: 20px; top: 20px; color: var(--err); }
+#empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); text-align: center; }
+#tools { border-top: 1px solid var(--border); padding: 8px 12px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; background: var(--panel); }
+#tools .grow { flex: 1; }
+#specwrap { border-top: 1px solid var(--border); height: 170px; display: flex; flex-direction: column; }
+#spec { flex: 1; width: 100%; border: none; resize: none; padding: 8px 12px; font: 12px/1.5 Consolas, "Yu Gothic UI", monospace; color: #374151; }
+#status { color: var(--muted); font-size: 12px; margin-left: 8px; }
+dialog { border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; max-width: 640px; width: 92vw; }
+dialog::backdrop { background: rgba(0,0,0,.25); }
+dialog h3 { margin: 0 0 8px; }
+dialog .row { display: grid; grid-template-columns: 110px 1fr; gap: 6px 10px; align-items: center; margin: 4px 0; }
+dialog select { width: 100%; padding: 3px 6px; border: 1px solid var(--border); border-radius: 6px; }
+dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+#ptext { width: 100%; height: 120px; font: 12px/1.4 Consolas, monospace; border: 1px solid var(--border); border-radius: 6px; padding: 6px; }
+#sampleTbl { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+#sampleTbl td, #sampleTbl th { border: 1px solid var(--border); padding: 2px 8px; }
+#aNotices { max-height: 40vh; overflow: auto; white-space: pre-wrap; word-break: break-all; font-size: 12px; border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
+#drop { position: fixed; inset: 0; background: rgba(47,111,228,.12); border: 3px dashed var(--accent); display: none; align-items: center; justify-content: center; font-size: 20px; color: var(--accent); z-index: 50; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="toolbar"><span id="tabs"></span><button id="btnAbout" title="このアプリについて" aria-label="このアプリについて">ⓘ</button></div>
+<div id="main">
+  <section id="left">
+    <h2 id="kTitle"></h2>
+    <p class="hint" id="kHint"></p>
+    <div class="bar">
+      <button id="btnCsv" class="primary" title="CSV・TSV・テキストのファイルを読み込みます（この画面へドラッグしても読み込めます）">CSV を開く…</button>
+      <button id="btnPaste" title="Excel などでコピーした表を、列を選んで取り込みます">貼り付けて取り込む…</button>
+      <button id="btnSample">サンプル</button>
+      <button id="btnClear">表を空にする</button>
+    </div>
+    <div id="gridwrap"><table id="grid"></table></div>
+    <div class="bar">
+      <button id="rowIns">行を挿入</button><button id="rowDel">行を削除</button>
+      <button id="btnUndo" title="Ctrl+Z">元に戻す</button><button id="btnRedo" title="Ctrl+Y">やり直す</button>
+      <span id="status"></span>
+    </div>
+    <div id="warns"></div>
+    <div id="opts"></div>
+  </section>
+  <section id="right">
+    <div id="preview"><div id="empty">左の表に値を入れると、ここにグラフが出ます。</div><div id="chart"></div><div id="perr"></div></div>
+    <div id="tools">
+      <button id="btnPng">PNG 保存</button>
+      <label class="hint">倍率 <select id="pngScale"><option>1</option><option selected>2</option><option>3</option></select></label>
+      <button id="btnSvg">SVG 保存</button>
+      <button id="btnJson">Vega-Lite（JSON）保存</button>
+      <button id="btnCopyJson">JSON をコピー</button>
+      <span class="grow"></span>
+      <span class="hint" id="vlver"></span>
+    </div>
+    <div id="specwrap"><textarea id="spec" readonly spellcheck="false" aria-label="Vega-Lite の仕様（JSON）"></textarea></div>
+  </section>
+</div>
+<div id="drop">ここへ CSV ファイルをドロップ</div>
+
+<dialog id="importDlg">
+  <h3 id="impTitle">表を取り込む</h3>
+  <div id="impPasteBox"><p class="hint" style="margin:0 0 4px">Excel などでコピーした表を、ここへ貼り付けてください。</p><textarea id="ptext" spellcheck="false"></textarea></div>
+  <p class="hint" id="impInfo"></p>
+  <label id="impHeaderRow"><input type="checkbox" id="impHeader"> 1 行目は見出し</label>
+  <p class="hint" style="margin:8px 0 2px">表のどの列を、どの役割に使うかを選びます。</p>
+  <div id="impMap"></div>
+  <table id="sampleTbl"></table>
+  <div class="btns"><button id="impCancel">やめる</button><button id="impOk" class="primary">この内容で表に入れる</button></div>
+</dialog>
+<dialog id="adlg">
+  <h3>__APP_NAME__ v__APP_VERSION__</h3>
+  <p class="hint">表・CSV から、Vega-Lite のグラフを作ります。ネットワークには接続しません。</p>
+  <div id="aNotices"></div>
+  <div class="btns"><button id="aClose">閉じる</button></div>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const api = () => window.pywebview && window.pywebview.api;
+const ROWS_MIN = 8;
+let KINDS = {}, SCHEMES = [], SAMPLES = {}, kind = 'bar', view = null, lastSpec = null;
+const store = {};            // 図の種類ごとの入力: {names, grid, opts, undo, redo}
+const COMMON_OPTS = [{ k: 'title', label: '表題', type: 'text' }, { k: 'scheme', label: '色', type: 'select', choices: [['', '（既定）']] }];
+const OPT_DEFS = {
+  bar: [{ k: 'orient', label: '向き', type: 'select', choices: [['v', '縦'], ['h', '横']] }, { k: 'stack', label: '系列があるとき', type: 'select', choices: [['zero', '積み上げ'], ['group', '横に並べる'], ['normalize', '100% 積み上げ']] },
+        { k: 'sort', label: '並び順', type: 'select', choices: [['none', '入力のまま'], ['desc', '値の大きい順'], ['asc', '値の小さい順']] }, { k: 'labels', label: '値を表示', type: 'check' }],
+  line: [{ k: 'points', label: '点を表示', type: 'check' }, { k: 'smooth', label: 'なめらかな線', type: 'check' }],
+  area: [{ k: 'stack', label: '系列があるとき', type: 'select', choices: [['zero', '積み上げ'], ['normalize', '100% 積み上げ'], ['none', '重ねる']] }],
+  scatter: [],
+  pie: [{ k: 'donut', label: 'ドーナツ型', type: 'check' }, { k: 'labels', label: '項目名を表示', type: 'check' }],
+  histogram: [{ k: 'bins', label: '階級の最大数', type: 'number' }],
+  boxplot: [],
+  heatmap: [{ k: 'labels', label: '値を表示', type: 'check' }],
+};
+const HINTS = {
+  bar: '項目ごとの値を、棒で比べます。「系列」があると、色分けして積み上げ（または並べ）ます。',
+  line: '横軸（日付・数・ことば）に沿った値の変化を、線で見ます。「系列」で線を分けます。',
+  area: '横軸に沿った値の変化を、面で見ます。系列を積み上げると、合計と内訳が分かります。',
+  scatter: '2 つの数の関係を、点で見ます。「色分け」「大きさ」で、3 つ目・4 つ目の値も表せます。',
+  pie: '全体に対する割合を、円で見ます。項目は 6 つ前後までが読みやすいです。',
+  histogram: '値の分布（どの範囲に何件あるか）を、棒で見ます。値の列だけを入れます。',
+  boxplot: '値のばらつき（中央値・四分位・外れ値）を、項目ごとに比べます。',
+  heatmap: '「横」と「縦」の組み合わせごとの値を、色の濃さで見ます。',
+};
+const deep = o => JSON.parse(JSON.stringify(o));
+function st() { return store[kind]; }
+function status(t, ms) { const s = $('status'); s.textContent = t || ''; if (t && ms) setTimeout(() => { if (s.textContent === t) s.textContent = ''; }, ms); }
+
+// ---- 起動
+async function boot() {
+  for (let i = 0; i < 100 && !api(); i++) await new Promise(r => setTimeout(r, 50));
+  const info = await api().get_kinds();
+  SCHEMES = info.schemes; SAMPLES = info.samples;
+  COMMON_OPTS[1].choices = [['', '（既定）']].concat(SCHEMES.map(s => [s, s]));
+  info.kinds.forEach(k => { KINDS[k.key] = k; });
+  for (const k of Object.keys(KINDS)) {
+    const smp = SAMPLES[k];
+    store[k] = { names: smp.names.slice(), grid: deep(smp.rows), opts: deep(KINDS[k].opts), undo: [], redo: [] };
+  }
+  buildTabs();
+  await loadVega();
+  const prefs = await api().get_prefs();
+  selectKind(KINDS[prefs.kind] ? prefs.kind : 'bar');
+}
+async function loadVega() {
+  for (const n of ['vega', 'vega-lite', 'vega-embed']) {
+    const s = document.createElement('script'); s.textContent = await api().get_vendor(n); document.head.appendChild(s);
+  }
+  $('vlver').textContent = 'Vega-Lite ' + (window.vegaLite && vegaLite.version ? vegaLite.version : '');
+}
+function buildTabs() {
+  $('tabs').innerHTML = '';
+  for (const k of Object.keys(KINDS)) {
+    const b = document.createElement('button'); b.className = 'tab'; b.dataset.k = k; b.textContent = KINDS[k].label;
+    b.onclick = () => selectKind(k);
+    $('tabs').appendChild(b);
+  }
+}
+function selectKind(k) {
+  kind = k;
+  document.querySelectorAll('#tabs .tab').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+  $('kTitle').textContent = KINDS[k].label; $('kHint').textContent = HINTS[k] || '';
+  try { api().set_prefs({ kind: k }); } catch (e) { }
+  renderGrid(); renderOpts(); refresh();
+}
+
+// ---- 表（見出し＋データ）
+function roles() { return KINDS[kind].roles; }
+function renderGrid() {
+  const t = $('grid'), s = st(), R = roles();
+  const rowsN = Math.max(s.grid.length, ROWS_MIN);
+  let h = '<thead><tr><th class="rn"></th>' + R.map((r, i) => `<th><input data-h="${i}" value="${esc(s.names[i] || '')}" placeholder="${esc(r.label)}" title="この列の名前（軸や凡例の題になります）。空なら「${esc(r.label)}」"><span class="role">${esc(r.label)}${r.required ? '' : '（省略可）'}</span></th>`).join('') + '</tr></thead><tbody>';
+  for (let ri = 0; ri < rowsN; ri++) {
+    const row = s.grid[ri] || [];
+    h += `<tr><th class="rn" data-rn="${ri}">${ri + 1}</th>` + R.map((r, ci) => `<td><input data-r="${ri}" data-c="${ci}" value="${esc(row[ci] || '')}"></td>`).join('') + '</tr>';
+  }
+  t.innerHTML = h + '</tbody>';
+}
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+function snapshot() { const s = st(); return JSON.stringify({ n: s.names, g: s.grid }); }
+function record(prev) {
+  const s = st(); const now = snapshot();
+  if (prev === now) return;
+  s.undo.push(prev); if (s.undo.length > 200) s.undo.shift(); s.redo = [];
+}
+function restore(snap) { const o = JSON.parse(snap), s = st(); s.names = o.n; s.grid = o.g; renderGrid(); refresh(); }
+function undo(dir) {
+  const s = st(), from = dir < 0 ? s.undo : s.redo, to = dir < 0 ? s.redo : s.undo;
+  if (!from.length) return;
+  to.push(snapshot()); restore(from.pop());
+}
+let typing = null;
+$('grid').addEventListener('input', e => {
+  const i = e.target, s = st();
+  if (typing === null) typing = snapshot();
+  clearTimeout(typing && typing._t);
+  if (i.dataset.h !== undefined) s.names[+i.dataset.h] = i.value;
+  else { const r = +i.dataset.r, c = +i.dataset.c; while (s.grid.length <= r) s.grid.push([]); s.grid[r][c] = i.value; }
+  const prev = typing; setTimeout(() => { if (typing === prev) { record(prev); typing = null; } }, 1200);
+  refresh();
+});
+$('grid').addEventListener('keydown', e => {
+  const i = e.target; if (i.tagName !== 'INPUT' || e.isComposing) return;
+  const hr = i.dataset.h !== undefined, r = hr ? -1 : +i.dataset.r, c = hr ? +i.dataset.h : +i.dataset.c;
+  const go = (rr, cc) => { const q = rr < 0 ? $('grid').querySelector(`input[data-h="${cc}"]`) : $('grid').querySelector(`input[data-r="${rr}"][data-c="${cc}"]`); if (q) { q.focus(); q.select(); e.preventDefault(); } };
+  const n = roles().length;
+  if (e.key === 'Enter') go(e.shiftKey ? r - 1 : r + 1, c);
+  else if (e.key === 'ArrowDown') go(r + 1, c);
+  else if (e.key === 'ArrowUp') go(r - 1, c);
+  else if (e.key === 'ArrowLeft' && i.selectionStart === 0 && i.selectionEnd === 0 && c > 0) go(r, c - 1);
+  else if (e.key === 'ArrowRight' && i.selectionStart === i.value.length && c < n - 1) go(r, c + 1);
+});
+$('grid').addEventListener('paste', async e => {
+  const t = (e.clipboardData && e.clipboardData.getData('text')) || '';
+  if (!t || (t.indexOf('\t') < 0 && t.indexOf('\n') < 0)) return;       // 1 つのセルの文字は、そのまま貼る
+  e.preventDefault();
+  const i = e.target; if (i.tagName !== 'INPUT') return;
+  const prev = snapshot(), s = st();
+  const rows = t.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n').map(l => l.split('\t'));
+  const hr = i.dataset.h !== undefined, r0 = hr ? 0 : +i.dataset.r, c0 = hr ? +i.dataset.h : +i.dataset.c, n = roles().length;
+  rows.forEach((row, ri) => row.forEach((v, ci) => {
+    if (c0 + ci >= n) return;
+    while (s.grid.length <= r0 + ri) s.grid.push([]);
+    s.grid[r0 + ri][c0 + ci] = v.trim();
+  }));
+  record(prev); renderGrid(); refresh(); status('貼り付けました（' + rows.length + ' 行）', 3000);
+});
+$('grid').addEventListener('focusin', e => { const r = e.target.dataset.r; document.querySelectorAll('#grid th.rn').forEach(h => h.classList.toggle('sel', h.dataset.rn === r)); });
+function curRow() { const a = document.activeElement; return a && a.dataset && a.dataset.r !== undefined ? +a.dataset.r : st().grid.length - 1; }
+$('rowIns').onclick = () => { const prev = snapshot(), r = curRow(); st().grid.splice(r, 0, []); record(prev); renderGrid(); refresh(); };
+$('rowDel').onclick = () => { const prev = snapshot(), r = curRow(); st().grid.splice(r, 1); record(prev); renderGrid(); refresh(); };
+$('btnClear').onclick = () => { const prev = snapshot(); st().grid = []; record(prev); renderGrid(); refresh(); };
+$('btnSample').onclick = () => { const prev = snapshot(), smp = SAMPLES[kind]; st().names = smp.names.slice(); st().grid = deep(smp.rows); record(prev); renderGrid(); refresh(); };
+$('btnUndo').onclick = () => undo(-1);
+$('btnRedo').onclick = () => undo(1);
+document.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || $('importDlg').open) return;
+  if (e.key === 'z' && !e.shiftKey) { if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#grid')) { e.preventDefault(); undo(-1); } }
+  else if (e.key === 'y' || (e.key === 'z' && e.shiftKey)) { if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#grid')) { e.preventDefault(); undo(1); } }
+}, true);
+
+// ---- 設定
+function renderOpts() {
+  const defs = OPT_DEFS[kind].concat(COMMON_OPTS), o = st().opts, box = $('opts');
+  box.innerHTML = '';
+  for (const d of defs) {
+    const l = document.createElement('label'); l.className = 'k'; l.textContent = d.label;
+    let c;
+    if (d.type === 'select') { c = document.createElement('select'); d.choices.forEach(([v, t]) => { const op = document.createElement('option'); op.value = v; op.textContent = t; c.appendChild(op); }); c.value = o[d.k] === undefined ? d.choices[0][0] : o[d.k]; }
+    else if (d.type === 'check') { c = document.createElement('input'); c.type = 'checkbox'; c.checked = !!o[d.k]; }
+    else { c = document.createElement('input'); c.type = d.type === 'number' ? 'number' : 'text'; c.value = o[d.k] === undefined ? '' : o[d.k]; if (d.type === 'number') { c.min = 2; c.max = 100; } }
+    c.id = 'opt_' + d.k;
+    c.addEventListener(d.type === 'text' || d.type === 'number' ? 'input' : 'change', () => { o[d.k] = d.type === 'check' ? c.checked : (d.type === 'number' ? (c.value === '' ? undefined : +c.value) : c.value); refresh(); });
+    box.appendChild(l); box.appendChild(c);
+  }
+}
+
+// ---- 描画
+let timer = null, seq = 0;
+function refresh() { clearTimeout(timer); timer = setTimeout(draw, 200); }
+async function draw() {
+  const my = ++seq, s = st();
+  const rows = s.grid.filter(r => r.some(v => v && String(v).trim() !== ''));
+  const res = await api().build(kind, s.names, rows, s.opts);
+  if (my !== seq) return;
+  $('warns').innerHTML = (res.warnings || []).map(w => `<div class="w">${esc(w)}</div>`).join('');
+  $('perr').textContent = '';
+  if (!res.spec) {
+    lastSpec = null; $('spec').value = ''; if (view) { view.finalize(); view = null; } $('chart').innerHTML = '';
+    $('empty').style.display = ''; $('empty').textContent = res.error || '左の表に値を入れると、ここにグラフが出ます。'; setSave(false); return;
+  }
+  $('empty').style.display = 'none';
+  lastSpec = res.spec; $('spec').value = JSON.stringify(res.spec, null, 2); setSave(true);
+  try {
+    if (view) { view.finalize(); view = null; }
+    const r = await vegaEmbed('#chart', res.spec, { actions: false, renderer: 'svg', mode: 'vega-lite', config: { font: 'Yu Gothic UI, Meiryo UI, sans-serif' } });
+    if (my !== seq) { r.view.finalize(); return; }
+    view = r.view;
+  } catch (e) { $('perr').textContent = '描画できませんでした: ' + (e.message || e); setSave(false); }
+}
+function setSave(on) { ['btnPng', 'btnSvg', 'btnJson', 'btnCopyJson'].forEach(i => { $(i).disabled = !on; }); }
+function fname(ext) { return 'chart_' + kind + '.' + ext; }
+$('btnPng').onclick = async () => {
+  if (!view) return;
+  const url = await view.toImageURL('png', +$('pngScale').value);
+  const r = await api().save_bytes('png', fname('png'), url.split(',')[1]);
+  status(r.error || (r.path ? '保存しました: ' + r.path : ''), 5000);
+};
+$('btnSvg').onclick = async () => { if (!view) return; const r = await api().save_text('svg', fname('svg'), await view.toSVG()); status(r.error || (r.path ? '保存しました: ' + r.path : ''), 5000); };
+$('btnJson').onclick = async () => { if (!lastSpec) return; const r = await api().save_text('json', fname('json'), JSON.stringify(lastSpec, null, 2)); status(r.error || (r.path ? '保存しました: ' + r.path : ''), 5000); };
+$('btnCopyJson').onclick = async () => { if (!lastSpec) return; await api().copy_text(JSON.stringify(lastSpec, null, 2)); status('Vega-Lite の JSON をコピーしました', 3000); };
+
+// ---- 取り込み（CSV ファイル・貼り付け）: 列を選んで、表へ入れる
+let imp = { text: '', info: null };
+function openImport(text, title, paste) {
+  imp.text = text || '';
+  $('impTitle').textContent = title; $('impPasteBox').hidden = !paste; $('ptext').value = paste ? '' : '';
+  $('importDlg').showModal();
+  if (paste) { $('ptext').focus(); api().read_text().then(t => { if (t && !$('ptext').value) { $('ptext').value = t; analyzeImport(t); } }); }
+  else analyzeImport(text);
+}
+async function analyzeImport(text) {
+  imp.text = text;
+  const info = await api().analyze(text); imp.info = info;
+  $('impHeader').checked = info.has_header;
+  renderMap();
+}
+async function renderMap() {
+  const info = imp.info, box = $('impMap'); box.innerHTML = '';
+  if (!info || !info.ncols) { $('impInfo').textContent = '表を読み取れませんでした。'; $('impOk').disabled = true; $('sampleTbl').innerHTML = ''; return; }
+  const hdr = $('impHeader').checked;
+  const t = await api().table_rows(imp.text, hdr); imp.t = t;
+  const names = t.names, n = names.length, types = info.types;
+  $('impInfo').textContent = `${t.rows.length} 行・${n} 列を読み取りました。`;
+  const used = new Set();
+  roles().forEach((r, ri) => {
+    const sel = document.createElement('select'); sel.dataset.ri = ri;
+    sel.innerHTML = (r.required ? '' : '<option value="-1">（使わない）</option>') + names.map((nm, i) => `<option value="${i}">${esc(nm || ('列' + (i + 1)))}（${({ quantitative: '数', temporal: '日付', nominal: 'ことば' })[types[i]] || ''}）</option>`).join('');
+    const want = r.type === 'num' ? 'quantitative' : (r.type === 'cat' ? 'nominal' : null);
+    let pick = -1;
+    for (let i = 0; i < n; i++) { if (used.has(i)) continue; if (!want || types[i] === want || (want === 'nominal' && types[i] === 'temporal' && false)) { pick = i; break; } }
+    if (pick < 0 && r.required) for (let i = 0; i < n; i++) if (!used.has(i)) { pick = i; break; }
+    if (r.type === 'any' && pick >= 0 && !used.has(pick)) { /* 日付・数・ことば、どれでもよい */ }
+    if (pick >= 0) used.add(pick);
+    sel.value = String(pick >= 0 ? pick : (r.required ? 0 : -1));
+    const lab = document.createElement('div'); lab.textContent = r.label + (r.required ? '' : '（省略可）');
+    box.appendChild(lab); box.appendChild(sel);
+  });
+  box.className = ''; [...box.children].forEach((c, i) => { });
+  box.style.display = 'grid'; box.style.gridTemplateColumns = '110px 1fr'; box.style.gap = '6px 10px'; box.style.alignItems = 'center';
+  $('impOk').disabled = false;
+  $('sampleTbl').innerHTML = '<tr>' + names.map(x => `<th>${esc(x)}</th>`).join('') + '</tr>' + t.rows.slice(0, 5).map(r => '<tr>' + names.map((_, i) => `<td>${esc(r[i] || '')}</td>`).join('') + '</tr>').join('');
+}
+$('impHeader').onchange = renderMap;
+$('ptext').addEventListener('input', () => analyzeImport($('ptext').value));
+$('impCancel').onclick = () => $('importDlg').close();
+$('impOk').onclick = () => {
+  const t = imp.t; if (!t) return;
+  const sel = [...$('impMap').querySelectorAll('select')].map(s => +s.value);
+  const prev = snapshot(), s = st();
+  s.names = sel.map(i => (i >= 0 ? t.names[i] : ''));
+  s.grid = t.rows.map(r => sel.map(i => (i >= 0 ? (r[i] || '') : '')));
+  record(prev); renderGrid(); refresh();
+  $('importDlg').close(); status(`${t.rows.length} 行を取り込みました`, 4000);
+};
+$('btnCsv').onclick = async () => {
+  const r = await api().open_table();
+  if (r.error) { status(r.error, 6000); return; }
+  if (!r.path) return;
+  openImport(r.text, r.name + '（' + r.encoding + '）を取り込む', false);
+};
+$('btnPaste').onclick = () => openImport('', '貼り付けた表を取り込む', true);
+
+// ---- ファイルのドロップ（CSV）
+let dragN = 0;
+window.addEventListener('dragenter', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { dragN++; $('drop').style.display = 'flex'; } });
+window.addEventListener('dragleave', () => { dragN = Math.max(0, dragN - 1); if (!dragN) $('drop').style.display = 'none'; });
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', async e => {
+  e.preventDefault(); dragN = 0; $('drop').style.display = 'none';
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (!f) return;
+  if (f.size > 20000000) { status('大きすぎるファイルです（20MB まで）', 6000); return; }
+  const buf = await f.arrayBuffer();
+  let text; try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (_) { text = new TextDecoder('shift_jis').decode(buf); }
+  openImport(text.replace(/^﻿/, ''), f.name + ' を取り込む', false);
+});
+
+// ---- このアプリについて
+$('btnAbout').onclick = async () => { $('aNotices').textContent = await api().get_notices(); $('adlg').showModal(); };
+$('aClose').onclick = () => $('adlg').close();
+window.addEventListener('DOMContentLoaded', boot);
+</script>
+</body>
+</html>

@@ -1,0 +1,96 @@
+import chartspec as C
+import handy_chart as app
+
+
+def test_数値の読み取り():
+    assert C.parse_number("1,234") == 1234
+    assert C.parse_number("１２３") == 123          # 全角
+    assert C.parse_number("12.5%") == 12.5
+    assert C.parse_number("3,000円") == 3000
+    assert C.parse_number("abc") is None and C.parse_number("") is None
+
+
+def test_日付の読み取り():
+    assert C.parse_date("2026/3/5") == "2026-03-05"
+    assert C.parse_date("2026年3月") == "2026-03-01"
+    assert C.parse_date("2026-13-01") is None
+    assert C.parse_date("1月") is None
+
+
+def test_列の種類():
+    assert C.column_type(["1", "2.5", ""]) == "quantitative"
+    assert C.column_type(["2026-01-01", "2026/02/01"]) == "temporal"
+    assert C.column_type(["a", "1"]) == "nominal"
+
+
+def test_区切りの判定():
+    assert C.sniff_delimiter("a\tb\n1\t2") == "\t"
+    assert C.sniff_delimiter("a;b\n1;2") == ";"
+    assert C.sniff_delimiter("a,b\n1,2") == ","
+
+
+def test_文字コードはUTF8とCP932を読める():
+    assert C.decode_bytes("売上,月".encode("utf-8-sig"))[0] == "売上,月"
+    assert C.decode_bytes("売上,月".encode("cp932")) == ("売上,月", "cp932")
+
+
+def test_全種類のサンプルが仕様になる():
+    for k, (names, rows) in C.SAMPLES.items():
+        r = C.build(k, names, rows)
+        assert r["error"] == "" and r["spec"]["$schema"].endswith("v5.json"), k
+        assert r["spec"]["data"]["values"], k
+
+
+def test_数値でない行は黙って捨てず警告する():
+    r = C.build("bar", ["項目", "値"], [["a", "10"], ["b", "x"], ["c", "30"]])
+    assert len(r["spec"]["data"]["values"]) == 2
+    assert any("2 行目" in w and "数値ではない" in w for w in r["warnings"])
+
+
+def test_必須の列が空ならエラー():
+    r = C.build("bar", ["項目", "値"], [["a", ""], ["b", ""]])
+    assert "値" in r["error"] and r["spec"] is None
+    assert C.build("bar", [], [])["error"] == "データがありません"
+
+
+def test_見出しは軸の題になり_項目名には使わない():
+    r = C.build("bar", ["月.別", "売上[万]"], [["1月", "5"]])
+    enc = r["spec"]["layer"][0]["encoding"]
+    assert enc["x"]["field"] == "c" and enc["x"]["title"] == "月.別" and enc["y"]["title"] == "売上[万]"
+
+
+def test_見出しが空なら役割の名前():
+    r = C.build("pie", ["", ""], [["a", "1"]])
+    assert r["spec"]["layer"][0]["encoding"]["color"]["title"] == "項目"
+
+
+def test_日付の横軸は時間軸になる():
+    names, rows = C.SAMPLES["line"]
+    assert C.build("line", names, rows)["spec"]["encoding"]["x"]["type"] == "temporal"
+
+
+def test_棒グラフの設定():
+    names, rows = C.SAMPLES["bar"]
+    h = C.build("bar", names, rows, {"orient": "h"})["spec"]["layer"][0]["encoding"]
+    assert h["y"]["field"] == "c" and h["x"]["field"] == "v"
+    g = C.build("bar", names, rows, {"stack": "group"})["spec"]["layer"][0]["encoding"]
+    assert "xOffset" in g and g["y"]["stack"] is None
+    n = C.build("bar", names, rows, {"stack": "normalize"})["spec"]["layer"][0]["encoding"]
+    assert n["y"]["stack"] == "normalize"
+    assert len(C.build("bar", names, rows, {"labels": True})["spec"]["layer"]) == 2
+
+
+def test_行が多すぎれば先頭だけで描き警告する():
+    rows = [["a", str(i)] for i in range(C.MAX_ROWS + 5)]
+    r = C.build("bar", ["c", "v"], rows)
+    assert len(r["spec"]["data"]["values"]) == C.MAX_ROWS and any("先頭" in w for w in r["warnings"])
+
+
+def test_取り込みの見出し推測():
+    a = app.analyze("月,売上\n1月,100\n2月,200")
+    assert a["has_header"] and a["types"] == ["nominal", "quantitative"] and a["rows"] == 2
+    b = app.analyze("1,2\n3,4")
+    assert not b["has_header"] and b["names"] == ["列1", "列2"]
+    h, body = app.table_rows("a;b\n1;2")
+    assert h == ["a", "b"] and body == [["1", "2"]]
+    assert app.table_rows("a;b\n1;2", None, False)[0] == ["列1", "列2"]
