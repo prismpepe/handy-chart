@@ -13,6 +13,7 @@ import re
 import unicodedata
 
 SCHEMA = "https://vega.github.io/schema/vega-lite/v5.json"
+DEFAULT_WIDTH, DEFAULT_HEIGHT = 640, 380
 MAX_ROWS = 20000          # 超えると、描画が重くなる。切り捨てずに、その旨を警告して先頭だけ描く
 
 
@@ -199,10 +200,21 @@ def build(kind, names, rows, opts=None):
     t = str(opts.get("title") or "").strip()
     if t:
         spec["title"] = t
-    spec.setdefault("width", "container")
-    spec.setdefault("height", "container")
+    # 大きさは、画面いっぱい（container）にせず、数で決める。container のままだと、Markdown のエディターなど、
+    # 高さが内容で決まる場所に貼ったときに、図が縦へ延々と伸びる（高さが高さを呼ぶ）
+    spec["width"] = _size(opts.get("width"), DEFAULT_WIDTH)
+    spec["height"] = _size(opts.get("height"), DEFAULT_HEIGHT)
     spec["autosize"] = {"type": "fit", "contains": "padding"}
     return {"spec": spec, "warnings": warns, "error": ""}
+
+
+def _size(v, default):
+    """図の幅・高さ（画素）。100〜4000 の数だけ受け付け、それ以外は既定。"""
+    try:
+        n = int(v)
+    except (TypeError, ValueError):
+        return default
+    return n if 100 <= n <= 4000 else default
 
 
 def _fail(msg):

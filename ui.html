@@ -590,7 +590,7 @@ function selectKind(k) {
   textToGrid(cur().txt); renderGrid(); renderOpts(); refresh();
 }
 function renderOpts() {
-  const defs = OPT_DEFS[kind].concat([{ k: 'title', label: '表題', type: 'text' }]), o = cur().opts, box = $('opts');
+  const defs = OPT_DEFS[kind].concat([{ k: 'title', label: '表題', type: 'text' }, { k: 'width', label: '幅（px）', type: 'size' }, { k: 'height', label: '高さ（px）', type: 'size' }]), o = cur().opts, box = $('opts');
   box.innerHTML = '';
   for (const d of defs) {
     const l = document.createElement('label'); l.className = 'row' + (d.type === 'check' ? ' chk' : '');
@@ -598,9 +598,9 @@ function renderOpts() {
     let c;
     if (d.type === 'select') { c = document.createElement('select'); d.choices.forEach(([v, t]) => { const op = document.createElement('option'); op.value = v; op.textContent = t; c.appendChild(op); }); c.value = o[d.k] === undefined ? d.choices[0][0] : o[d.k]; }
     else if (d.type === 'check') { c = document.createElement('input'); c.type = 'checkbox'; c.checked = !!o[d.k]; }
-    else { c = document.createElement('input'); c.type = d.type === 'number' ? 'number' : 'text'; c.value = o[d.k] === undefined ? '' : o[d.k]; if (d.type === 'number') { c.min = 2; c.max = 100; } else c.placeholder = '（なくてもよい）'; }
+    else { c = document.createElement('input'); c.type = d.type === 'number' || d.type === 'size' ? 'number' : 'text'; c.value = o[d.k] === undefined ? '' : o[d.k]; if (d.type === 'number') { c.min = 2; c.max = 100; } else if (d.type === 'size') { c.min = 100; c.max = 4000; c.step = 10; c.placeholder = '640'.replace('640', d.k === 'width' ? '640' : '380'); c.title = 'コードに書き込む図の大きさ。Markdown に貼ったときも、この大きさで表示されます'; } else c.placeholder = '（なくてもよい）'; }
     c.id = 'opt_' + d.k;
-    c.addEventListener(d.type === 'text' || d.type === 'number' ? 'input' : 'change', () => { o[d.k] = d.type === 'check' ? c.checked : (d.type === 'number' ? (c.value === '' ? undefined : +c.value) : c.value); refresh(); });
+    c.addEventListener(d.type === 'text' || d.type === 'number' || d.type === 'size' ? 'input' : 'change', () => { o[d.k] = d.type === 'check' ? c.checked : (d.type === 'number' || d.type === 'size' ? (c.value === '' ? undefined : +c.value) : c.value); refresh(); });
     if (d.type === 'check') { l.appendChild(c); l.appendChild(k); } else { l.appendChild(k); l.appendChild(c); }
     box.appendChild(l);
   }
@@ -639,14 +639,15 @@ async function draw() {
   const spec = await withTheme(res.spec);
   if (my !== seq) return;
   $('code').value = JSON.stringify(spec, null, 2);
-  await render(spec, my);
+  await render(spec, my, true);
 }
 function clearChart(msg) { if (view) { view.finalize(); view = null; } lastSpec = null; $('chart').innerHTML = ''; $('perr').textContent = ''; $('empty').style.display = ''; $('empty').textContent = msg; setSave(false); }
-async function render(spec, my) {
+async function render(spec, my, fit) {      // fit: 画面では、枠いっぱいに描く（コードの大きさは、そのまま。Markdown 用）
   $('empty').style.display = 'none'; $('perr').textContent = '';
   try {
     if (view) { view.finalize(); view = null; }
-    const r = await vegaEmbed('#chart', spec, { actions: false, renderer: 'svg', mode: 'vega-lite' });
+    const shown = fit ? Object.assign({}, spec, { width: 'container', height: 'container' }) : spec;
+    const r = await vegaEmbed('#chart', shown, { actions: false, renderer: 'svg', mode: 'vega-lite' });
     if (my !== undefined && my !== seq) { r.view.finalize(); return; }
     view = r.view; lastSpec = spec; setSave(true);
   } catch (e) { lastSpec = null; setSave(false); $('perr').textContent = '描画できませんでした: ' + (e.message || e); }
@@ -666,8 +667,14 @@ $('btnCopy').onclick = async () => { await api().copy_text(codeText()); status('
 $('btnCopyMd').onclick = async () => { await api().copy_text(mdText()); status('Markdown 用にコピーしました（```vega-lite で囲んであります）', 3000); };
 $('btnSaveJson').onclick = async () => saved(await api().save_text('json', fname('json'), codeText()));
 $('btnSaveMd').onclick = async () => saved(await api().save_text('md', fname('md'), mdText()));
-$('btnSaveSvg').onclick = async () => { if (view) saved(await api().save_text('svg', fname('svg'), await view.toSVG())); };
-$('btnSavePng').onclick = async () => { if (!view) return; const url = await view.toImageURL('png', +$('pngScale').value); saved(await api().save_bytes('png', fname('png'), url.split(',')[1])); };
+async function withExportView(fn) {         // 書き出しは、画面の大きさに左右されないよう、コードのとおりに別に描いて取る
+  const d = document.createElement('div'); d.style.cssText = 'position:absolute;left:-9999px;top:0;width:1000px;height:640px';
+  document.body.appendChild(d);
+  try { const r = await vegaEmbed(d, lastSpec, { actions: false, renderer: 'svg', mode: 'vega-lite' }); try { return await fn(r.view); } finally { r.view.finalize(); } }
+  finally { d.remove(); }
+}
+$('btnSaveSvg').onclick = async () => { if (lastSpec) saved(await api().save_text('svg', fname('svg'), await withExportView(v => v.toSVG()))); };
+$('btnSavePng').onclick = async () => { if (!lastSpec) return; const url = await withExportView(v => v.toImageURL('png', +$('pngScale').value)); saved(await api().save_bytes('png', fname('png'), url.split(',')[1])); };
 
 // ---- 入力の保存・読み込み（JSON）
 $('btnSaveInput').onclick = async () => {

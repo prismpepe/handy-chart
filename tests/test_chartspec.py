@@ -105,3 +105,14 @@ def test_入力ファイルの読み取り():
     assert "Handy Chart の入力データではありません" in app.parse_project('{"format": "other"}')[1]
     assert "新しい版" in app.parse_project(json.dumps({"format": "HandyChart-input", "version": 9, "kind": "bar"}))[1]
     assert "図の種類" in app.parse_project(json.dumps({"format": "HandyChart-input", "version": 1, "kind": "zzz"}))[1]
+
+
+def test_大きさは数で決める_containerにしない():
+    names, rows = C.SAMPLES["bar"]
+    for k, (n, r) in C.SAMPLES.items():
+        sp = C.build(k, n, r)["spec"]
+        assert sp["width"] == 640 and sp["height"] == 380, k      # container だと、Markdown の中で縦へ伸び続ける
+    sp = C.build("bar", names, rows, {"width": 900, "height": "500"})["spec"]
+    assert (sp["width"], sp["height"]) == (900, 500)
+    sp = C.build("bar", names, rows, {"width": 5, "height": "x"})["spec"]
+    assert (sp["width"], sp["height"]) == (640, 380)

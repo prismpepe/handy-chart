@@ -112,6 +112,15 @@ def drive():
     check("テーマを既定に戻すと、config が無くなる", js("'config' in JSON.parse(document.getElementById('code').value)"), False)
     # Markdown
     check("Markdown 用の文字は、```vega-lite で囲まれる", [js("mdText().startsWith('```vega-lite\\n')"), js("mdText().trimEnd().endsWith('```')")], [True, True])
+    # Markdown に貼ったとき、高さが内容で決まる場所でも、図が伸び続けない
+    check("コードの大きさは数（container ではない）", js("(() => { const s = JSON.parse(document.getElementById('code').value); return [s.width, s.height].join(','); })()"), '640,380')
+    js("window.__h = null; (async () => { const d = document.createElement('div'); d.id = '__md'; document.body.appendChild(d); await vegaEmbed(d, JSON.parse(document.getElementById('code').value), {actions: false, renderer: 'svg'}); const h1 = d.getBoundingClientRect().height; await new Promise(r => setTimeout(r, 1500)); window.__h = [Math.round(h1), Math.round(d.getBoundingClientRect().height)]; d.remove(); })(); null")
+    wait("window.__h !== null", 15)
+    h = js("window.__h")
+    check("自動の高さの入れ物に貼っても、高さが決まっていて伸びない", [h[0] == h[1], 300 < h[0] < 600], [True, True])
+    js("var o = document.getElementById('opt_width'); o.value = '900'; o.dispatchEvent(new Event('input')); null"); time.sleep(1)
+    check("幅の設定が、コードに反映される", js("JSON.parse(document.getElementById('code').value).width"), 900)
+    js("var o = document.getElementById('opt_width'); o.value = ''; o.dispatchEvent(new Event('input')); null"); time.sleep(.6)
     # 入力の保存・読み込み（Python 側と同じ形で往復）
     js("window.__d = {format: 'HandyChart-input', version: 1, kind: 'bar', text: cur().txt, hasHeader: cur().hasHeader, opts: cur().opts}; null")
     check("入力のデータを、Python 側が読める", app.parse_project(json.dumps(json.loads(js("JSON.stringify(window.__d)"))))[1], '')
