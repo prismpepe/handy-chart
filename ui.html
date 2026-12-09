@@ -20,11 +20,21 @@ button:hover { border-color: var(--accent); }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 button:disabled { opacity: .5; cursor: default; }
 select, input[type=text], input[type=number], textarea { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; }
-#toolbar { display: flex; align-items: flex-end; gap: 0 6px; padding: 10px 12px 0; border-bottom: 1px solid var(--border); background: var(--panel); }
-#tabs { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 2px 3px; flex: 1; }
-#tabs .tab { border: 1px solid var(--border); border-bottom: none; border-top: 3px solid transparent; border-radius: 8px 8px 0 0; background: color-mix(in srgb, var(--border) 40%, var(--panel)); padding: 4px 16px 5px; font-weight: 600; color: var(--muted); position: relative; margin-bottom: -1px; }
+#toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 6px; padding: 10px 12px 0; border-bottom: 1px solid var(--border); background: var(--panel); }
+#cats { display: inline-flex; flex-wrap: wrap; align-items: flex-end; gap: 2px 3px; }
+#cats .cat { border: 1px solid var(--border); border-bottom: none; border-top: 3px solid transparent; border-radius: 8px 8px 0 0; background: color-mix(in srgb, var(--border) 40%, var(--panel)); padding: 4px 16px 5px; font-weight: 600; color: var(--muted); position: relative; margin-bottom: -1px; }
+#cats .cat:hover { color: var(--fg); background: var(--panel); }
+#cats .cat.on { color: var(--fg); background: var(--bg); border-top-color: var(--accent); z-index: 1; }
+#cats.dim .cat.on { border-top-color: transparent; background: color-mix(in srgb, var(--border) 40%, var(--panel)); color: var(--muted); }
+#tabs { display: flex; flex-wrap: wrap; gap: 4px 3px; flex: 1 1 100%; min-width: 0; order: 9; background: var(--bg); border: 1px solid var(--border); border-radius: 0 8px 8px 8px; padding: 7px 10px; }
+#tabs .grp { display: contents; }
+#tabs .grp[hidden], #tabs .tab[hidden] { display: none; }
+#tabs .gname { display: none; font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 2px 0 8px; align-self: center; }
+#tabs.searching .gname { display: inline; }
+#tabs .tab { border: 1px solid var(--border); border-radius: 6px; padding: 4px 14px; font-weight: 600; color: var(--muted); }
 #tabs .tab:hover { color: var(--fg); background: var(--panel); }
-#tabs .tab.on { color: var(--fg); background: var(--bg); border-top-color: var(--accent); z-index: 1; }
+#tabs .tab.on { color: var(--accent-fg); background: var(--accent); border-color: var(--accent); }
+#tabSearch { width: 130px; padding: 3px 10px; border-radius: 16px; margin: 0 0 4px 10px; align-self: center; }
 #btnAbout { align-self: center; margin-bottom: 6px; }
 #main { flex: 1; min-height: 0; display: flex; position: relative; }
 #left { flex: none; width: 440px; min-width: 300px; border-right: 1px solid var(--border); padding: 12px 14px; overflow: auto; }
@@ -100,7 +110,7 @@ dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1
 </style>
 </head>
 <body>
-<div id="toolbar"><span id="tabs"></span><button id="btnAbout" title="このアプリについて（バージョン・ライセンス）" aria-label="このアプリについて">ⓘ</button></div>
+<div id="toolbar"><span id="cats"></span><input type="text" id="tabSearch" placeholder="図を探す" title="図の名前の一部を打つと、全カテゴリーから該当する図だけに絞ります（Enter で先頭の図を開く・Esc で解除）" autocomplete="off"><span style="flex:1"></span><button id="btnAbout" title="このアプリについて（バージョン・ライセンス）" aria-label="このアプリについて">ⓘ</button><span id="tabs"></span></div>
 <div id="main">
   <section id="left">
     <div class="inhead"><h2 id="kTitle"></h2><span class="grow"></span><button id="btnSaveInput" title="いまの入力（表・設定）を、ファイル（JSON）に保存します">入力を保存</button><button id="btnLoadInput" title="保存した入力のファイルを読み込みます（図の種類も、そのファイルのものに切り替わります）">入力を読み込む</button></div>
@@ -619,12 +629,66 @@ async function loadVega() {
   for (const n of ['vega', 'vega-lite', 'vega-embed']) { const s = document.createElement('script'); s.textContent = await api().get_vendor(n); document.head.appendChild(s); }
   $('vlver').textContent = 'Vega-Lite ' + (window.vegaLite && vegaLite.version ? vegaLite.version : '');
 }
+const KIND_GROUPS = [
+  ['基本', ['bar', 'combo', 'line', 'area', 'pie']],
+  ['分布・関係', ['scatter', 'histogram', 'boxplot', 'errorbar', 'heatmap']],
+  ['比較・順位', ['dumbbell', 'bump', 'radar', 'parallel', 'polar']],
+  ['流れ・構成', ['waterfall', 'funnel']],
+  ['日付・時間', ['gantt', 'calendar', 'candle']],
+];
+// 探すときの別名（図の名前とは別の呼び方）
+const KIND_ALIASES = {
+  bar: '棒グラフ 縦棒', line: '推移', area: 'エリア', combo: '複合 2軸', scatter: '散布 バブル 相関', pie: '円グラフ ドーナツ 割合 構成比', histogram: '度数分布',
+  boxplot: '箱ひげ 四分位', heatmap: 'ヒート', candle: '株価 ローソク', waterfall: '増減 滝', errorbar: '誤差 信頼区間', dumbbell: '比較 前後', polar: '鶏頭 ローズ 放射',
+  funnel: '漏斗 コンバージョン', gantt: '工程表 スケジュール 日程', parallel: '多変量', bump: '順位 ランキング', calendar: '日付 ヒートマップ', radar: 'レーダー スパイダー クモの巣',
+};
+let activeGroup = '';
+const lastInGroup = {};        // カテゴリーごとに、最後に開いた図
+const groupOf = k => { const g = KIND_GROUPS.find(q => q[1].includes(k)); return g ? g[0] : 'その他'; };
 function buildTabs() {
-  $('tabs').innerHTML = '';
-  for (const k of Object.keys(KINDS)) { const b = document.createElement('button'); b.className = 'tab'; b.dataset.k = k; b.textContent = KINDS[k].label; b.onclick = () => selectKind(k); $('tabs').appendChild(b); }
+  $('tabs').innerHTML = ''; $('cats').innerHTML = '';
+  const placed = new Set(KIND_GROUPS.flatMap(g => g[1])), rest = Object.keys(KINDS).filter(k => !placed.has(k));
+  const groups = KIND_GROUPS.concat(rest.length ? [['その他', rest]] : []);       // 並びから漏れた図があっても、消さない
+  for (const [name, ks] of groups) {
+    const c = document.createElement('button'); c.className = 'cat'; c.textContent = name; c.dataset.g = name;
+    c.onclick = () => { $('tabSearch').value = ''; showGroup(name); selectKind(lastInGroup[name] || ks.find(k => KINDS[k])); };
+    $('cats').appendChild(c);
+    const g = document.createElement('span'); g.className = 'grp'; g.dataset.g = name;
+    const n = document.createElement('span'); n.className = 'gname'; n.textContent = name; g.appendChild(n);
+    for (const k of ks) if (KINDS[k]) {
+      const b = document.createElement('button'); b.className = 'tab'; b.dataset.k = k; b.textContent = KINDS[k].label;
+      b.dataset.find = [KINDS[k].label, k, name, KIND_ALIASES[k] || ''].join(' ').toLowerCase();
+      b.onclick = () => { showGroup(groupOf(k)); selectKind(k); };
+      g.appendChild(b);
+    }
+    $('tabs').appendChild(g);
+  }
+  showGroup(activeGroup || groups[0][0]);
 }
+function showGroup(name) {
+  activeGroup = name;
+  $('cats').querySelectorAll('.cat').forEach(c => c.classList.toggle('on', c.dataset.g === name));
+  filterTabs();
+}
+// 図を探す: 打った文字を含む図だけを出す（空白で区切ると、すべてを含むものだけ）
+function filterTabs() {
+  const words = $('tabSearch').value.toLowerCase().split(/\s+/).filter(Boolean), searching = words.length > 0;
+  $('tabs').classList.toggle('searching', searching);
+  $('cats').classList.toggle('dim', searching);
+  document.querySelectorAll('#tabs .grp').forEach(g => {
+    let any = false;
+    g.querySelectorAll('.tab').forEach(b => { const show = words.every(w => b.dataset.find.includes(w)); b.hidden = !show; if (show) any = true; });
+    g.hidden = searching ? !any : g.dataset.g !== activeGroup;
+  });
+}
+$('tabSearch').addEventListener('input', filterTabs);
+$('tabSearch').addEventListener('keydown', e => {
+  if (e.isComposing) return;
+  if (e.key === 'Enter') { const b = document.querySelector('#tabs .grp:not([hidden]) .tab:not([hidden])'); if (b) { $('tabSearch').value = ''; b.click(); $('tabSearch').blur(); } }
+  else if (e.key === 'Escape') { $('tabSearch').value = ''; filterTabs(); $('tabSearch').blur(); }
+});
 function selectKind(k) {
-  kind = k; kindShown = true;
+  kind = k; kindShown = true; lastInGroup[groupOf(k)] = k; if (activeGroup !== groupOf(k) && !$('tabSearch').value) showGroup(groupOf(k));
   document.querySelectorAll('#tabs .tab').forEach(b => b.classList.toggle('on', b.dataset.k === k));
   $('kTitle').textContent = KINDS[k].label; $('kHint').textContent = HINTS[k] || '';
   try { api().set_prefs({ kind: k }); } catch (e) { }
