@@ -55,7 +55,9 @@ def resource_path(name):
 
 
 def kinds_info():
-    return [{"key": k, "label": d["label"], "roles": [{"key": r[0], "label": r[1], "required": bool(r[2]), "type": r[3]} for r in d["roles"]],
+    # 横長の表（棒・折れ線・面）は、画面には「項目」の列だけを役割として渡す。2 列目から先は、系列の列（何列でも）
+    return [{"key": k, "label": d["label"], "wide": bool(d.get("wide")),
+             "roles": [{"key": r[0], "label": r[1], "required": bool(r[2]), "type": r[3]} for r in (d["roles"][:1] if d.get("wide") else d["roles"])],
              "opts": C.DEFAULT_OPTS[k]} for k, d in C.KINDS.items()]
 
 

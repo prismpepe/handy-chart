@@ -116,3 +116,26 @@ def test_大きさは数で決める_containerにしない():
     assert (sp["width"], sp["height"]) == (900, 500)
     sp = C.build("bar", names, rows, {"width": 5, "height": "x"})["spec"]
     assert (sp["width"], sp["height"]) == (640, 380)
+
+
+def test_棒_折れ線_面は横長の表_項目と系列の列():
+    # Handy Diagram の XY チャートと同じ「項目｜系列 1｜系列 2｜…」。同じ表を、そのまま使える
+    for k in ("bar", "line", "area"):
+        names, rows = C.SAMPLES[k]
+        assert len(names) == 3 and all(len(r) == 3 for r in rows), k
+        r = C.build(k, names, rows)
+        assert r["error"] == "", k
+        data = r["spec"]["data"]["values"]
+        assert len(data) == len(rows) * 2 and {d["s"] for d in data} == set(names[1:]), k      # 系列の名前は見出しから
+    # 系列が 1 列だけなら、色分けも凡例も無く、見出しが値の軸の題になる
+    r = C.build("bar", ["月", "売上"], [["1月", "5"], ["2月", "7"]])
+    assert all("s" not in d for d in r["spec"]["data"]["values"])
+    assert r["spec"]["layer"][0]["encoding"]["y"]["title"] == "売上"
+    # 見出しが無い列は「系列 N」。空の列は系列に数えない
+    r = C.build("bar", ["月"], [["1月", "5", "", "9"], ["2月", "7", "", "8"]])
+    assert {d["s"] for d in r["spec"]["data"]["values"]} == {"系列 1", "系列 3"}
+    # 数値でない値は、黙って捨てず、行と系列の名前を挙げて警告する
+    r = C.build("bar", ["月", "東京", "大阪"], [["1月", "5", "x"], ["2月", "7", "8"]])
+    assert any("1 行目の「大阪」" in w for w in r["warnings"]) and len(r["spec"]["data"]["values"]) == 3
+    # 系列の列がすべて空ならエラー
+    assert "系列の列" in C.build("bar", ["月", "売上"], [["1月", ""], ["2月", ""]])["error"]

@@ -104,9 +104,9 @@ def column_type(values):
 # ---------------------------------------------------------------- 図の種類の定義
 # roles: (記号, 表示名, 必須か, 値の種類)。値の種類: cat=ことば / num=数 / any=自由（数・日付・ことば）/ opt_num=数（省略可）
 KINDS = {
-    "bar": {"label": "棒グラフ", "roles": [("c", "項目", 1, "cat"), ("v", "値", 1, "num"), ("s", "系列", 0, "cat")]},
-    "line": {"label": "折れ線", "roles": [("x", "横軸", 1, "any"), ("v", "値", 1, "num"), ("s", "系列", 0, "cat")]},
-    "area": {"label": "面グラフ", "roles": [("x", "横軸", 1, "any"), ("v", "値", 1, "num"), ("s", "系列", 0, "cat")]},
+    "bar": {"label": "棒グラフ", "wide": True, "roles": [("c", "項目", 1, "cat"), ("v", "値", 1, "num"), ("s", "系列", 0, "cat")]},
+    "line": {"label": "折れ線", "wide": True, "roles": [("x", "項目", 1, "any"), ("v", "値", 1, "num"), ("s", "系列", 0, "cat")]},
+    "area": {"label": "面グラフ", "wide": True, "roles": [("x", "項目", 1, "any"), ("v", "値", 1, "num"), ("s", "系列", 0, "cat")]},
     "scatter": {"label": "散布図", "roles": [("x", "横軸", 1, "num"), ("y", "縦軸", 1, "num"), ("s", "色分け", 0, "any"), ("z", "大きさ", 0, "num"), ("n", "名前", 0, "cat")]},
     "pie": {"label": "円グラフ", "roles": [("c", "項目", 1, "cat"), ("v", "値", 1, "num")]},
     "histogram": {"label": "ヒストグラム", "roles": [("v", "値", 1, "num")]},
@@ -134,6 +134,29 @@ def _opt(opts, kind, key):
 
 
 # ---------------------------------------------------------------- 仕様を作る
+def _widen(names, rows):
+    """棒・折れ線・面の表は「項目｜系列 1｜系列 2｜…」の横長（Handy Diagram の XY チャートと同じ。Excel の表のまま使える）。
+    内部の「項目・値・系列」の縦長に直す。戻り値は (見出し, 行, 警告)。"""
+    names = list(names or [])
+    ncol = max([len(r) for r in rows] + [len(names), 2])
+    cell = lambda r, j: (str(r[j]).strip() if j < len(r) and r[j] is not None else "")
+    sname = lambda j: (names[j].strip() if j < len(names) and names[j] and names[j].strip() else "系列 %d" % j)
+    series = [j for j in range(1, ncol) if any(cell(r, j) for r in rows)]
+    item = (names[0].strip() if names and names[0] and names[0].strip() else "") or "項目"
+    warns, out = [], []
+    for ri, r in enumerate(rows):
+        for j in series:
+            raw = cell(r, j)
+            if raw == "":
+                continue
+            if parse_number(raw) is None:
+                warns.append("%d 行目の「%s」が数値ではないため、この値を除きました: %s" % (ri + 1, sname(j), raw[:20]))
+                continue
+            out.append([cell(r, 0), raw, sname(j) if len(series) > 1 else ""])
+    one = sname(series[0]) if len(series) == 1 else "値"
+    return [item, one, "系列"], out, warns
+
+
 def build(kind, names, rows, opts=None):
     """kind: 図の種類 / names: 各列の見出し（空なら役割の名前）/ rows: 行の一覧（文字）/ opts: 設定。
     戻り値は {"spec": 辞書か None, "warnings": [...], "error": ""}。"""
@@ -142,6 +165,12 @@ def build(kind, names, rows, opts=None):
         return _fail("知らない種類です: %s" % kind)
     roles = KINDS[kind]["roles"]
     warns = []
+    if KINDS[kind].get("wide"):
+        if rows and not any(str(v).strip() for r in rows for v in r[1:]):
+            return _fail("系列の列（2 列目から）に値がありません")
+        names, rows, warns = _widen(names, rows)
+        if not rows and warns:
+            return {"spec": None, "warnings": warns, "error": "数値の読み取れる値がありません"}
     titles = {}
     for i, (key, label, req, vt) in enumerate(roles):
         n = (names[i] if i < len(names) else "") or ""
@@ -366,9 +395,9 @@ _BUILDERS = {"bar": _bar, "line": _line, "area": _area, "scatter": _scatter, "pi
 
 # ---------------------------------------------------------------- 見本
 SAMPLES = {
-    "bar": (["月", "売上", "店舗"], [["1月", "120", "東京"], ["2月", "150", "東京"], ["3月", "180", "東京"], ["1月", "90", "大阪"], ["2月", "110", "大阪"], ["3月", "130", "大阪"]]),
-    "line": (["日付", "気温", "地点"], [["2026-01-01", "5", "東京"], ["2026-02-01", "6", "東京"], ["2026-03-01", "10", "東京"], ["2026-04-01", "15", "東京"], ["2026-01-01", "-2", "札幌"], ["2026-02-01", "-1", "札幌"], ["2026-03-01", "3", "札幌"], ["2026-04-01", "9", "札幌"]]),
-    "area": (["月", "訪問者", "経路"], [["1月", "100", "検索"], ["2月", "130", "検索"], ["3月", "160", "検索"], ["1月", "40", "広告"], ["2月", "60", "広告"], ["3月", "50", "広告"]]),
+    "bar": (["月", "東京", "大阪"], [["1月", "120", "90"], ["2月", "150", "110"], ["3月", "180", "130"]]),
+    "line": (["日付", "東京", "札幌"], [["2026-01-01", "5", "-2"], ["2026-02-01", "6", "-1"], ["2026-03-01", "10", "3"], ["2026-04-01", "15", "9"]]),
+    "area": (["月", "検索", "広告"], [["1月", "100", "40"], ["2月", "130", "60"], ["3月", "160", "50"]]),
     "scatter": (["身長", "体重", "区分"], [["150", "48", "A"], ["158", "52", "A"], ["163", "58", "B"], ["170", "66", "B"], ["175", "72", "B"], ["180", "78", "A"], ["155", "50", "A"], ["168", "63", "B"]]),
     "pie": (["部門", "人数"], [["営業", "12"], ["開発", "20"], ["総務", "5"], ["製造", "18"]]),
     "histogram": (["点数"], [[str(v)] for v in (45, 52, 58, 60, 62, 65, 66, 68, 70, 71, 72, 73, 75, 76, 78, 80, 82, 85, 88, 92, 95)]),

@@ -177,9 +177,9 @@ const OPT_DEFS = {
   heatmap: [{ k: 'labels', label: '値を表示', type: 'check' }],
 };
 const HINTS = {
-  bar: '項目ごとの値を、棒で比べます。「系列」があると、色分けして積み上げ（または並べ）ます。',
-  line: '横軸（日付・数・ことば）に沿った値の変化を、線で見ます。「系列」で線を分けます。',
-  area: '横軸に沿った値の変化を、面で見ます。系列を積み上げると、合計と内訳が分かります。',
+  bar: '項目ごとの値を、棒で比べます。系列の列（2 列目から、何列でも）があると、色分けして積み上げ（または並べ）ます。Handy Diagram の XY チャートと同じ表です。',
+  line: '横軸（日付・数・ことば）に沿った値の変化を、線で見ます。系列の列（2 列目から、何列でも）が、1 本ずつの線になります。',
+  area: '横軸に沿った値の変化を、面で見ます。系列の列（2 列目から、何列でも）を積み上げると、合計と内訳が分かります。',
   scatter: '2 つの数の関係を、点で見ます。「色分け」「大きさ」で、3 つ目・4 つ目の値も表せます。',
   pie: '全体に対する割合を、円で見ます。項目は 6 つ前後までが読みやすいです。',
   histogram: '値の分布（どの範囲に何件あるか）を、棒で見ます。値の列だけを入れます。',
@@ -191,6 +191,16 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replac
 function status(t, ms) { const s = $('status'); s.textContent = t || ''; if (t && ms) setTimeout(() => { if (s.textContent === t) s.textContent = ''; }, ms); }
 function cur() { return store[kind]; }
 function roles() { return KINDS[kind].roles; }
+// 棒・折れ線・面は、Handy Diagram の XY チャートと同じ横長の表（項目｜系列 1｜系列 2｜…。系列の列は何列でも）
+const MAX_COLS = 30;
+function isWide() { return !!KINDS[kind].wide; }
+function colCap() { return isWide() ? MAX_COLS : roles().length; }          // 貼り付け・移動で入れられる列の数
+function usedCols() { return Math.max(0, ...grid.map(r => { let k = r.length; while (k && !String(r[k - 1] || '').trim()) k--; return k; })); }
+function ncols() { return isWide() ? Math.min(MAX_COLS, Math.max(3, usedCols() + 1)) : roles().length; }      // 横長は、書いてある列の右に、空の 1 列を添える
+function colLabels(n) {
+  const R = roles();
+  return Array.from({ length: n }, (_, c) => isWide() ? (c === 0 ? R[0].label + '（1 列目）' : '系列 ' + c) : R[c].label + (R[c].required ? '' : '（省略可）'));
+}
 
 // ---- 表の中身: 正本は cur().txt（タブ区切り）。grid は、それを行の配列にしたもの
 let grid = [], gridFocus = { r: 0, c: 0 }, gridRowMark = null, gridRowTo = null, rowDragFrom = null, cellSel = null, cellDrag = null;
@@ -243,23 +253,23 @@ function rowsClipText(rows, a, b) {
   return out.join('\n');
 }
 function ensureGrid(r, c) {
-  const n = roles().length;
+  const n = isWide() ? Math.max(3, c + 1) : roles().length;
   while (grid.length <= r) grid.push([]);
   for (const row of grid) while (row.length < n) row.push('');
 }
 function clipCols(rows) {            // 列は、図の役割の数まで。多い分は捨てずに知らせる
-  const n = roles().length, wide = Math.max(0, ...rows.map(r => r.length));
+  const n = colCap(), wide = Math.max(0, ...rows.map(r => r.length));
   if (wide > n) status('列が多いため、先頭の ' + n + ' 列だけ貼りました（列を選んで取り込むときは「CSV を開く…」へ）', 6000);
   return rows.map(r => r.slice(0, n));
 }
 
 // ---- 表の表示
 function renderGrid() {
-  const host = $('grid'), R = roles(), n = R.length, rows = Math.max(MIN_ROWS, grid.length + SPARE_ROWS);
+  const host = $('grid'), R = roles(), n = ncols(), labels = colLabels(n), rows = Math.max(MIN_ROWS, grid.length + SPARE_ROWS);
   const t = document.createElement('table'); t.className = 'grid';
   const head = t.createTHead().insertRow();
   const corner = document.createElement('th'); corner.className = 'rn'; head.appendChild(corner);
-  R.forEach(r => { const th = document.createElement('th'); th.textContent = r.label + (r.required ? '' : '（省略可）'); th.classList.add('role'); if (!r.required) th.classList.add('opt'); th.title = r.required ? 'この列の役割: ' + r.label : 'この列の役割: ' + r.label + '（省略できます）'; head.appendChild(th); });
+  labels.forEach((lab, c) => { const r = R[c] || R[0], th = document.createElement('th'); th.textContent = lab; th.classList.add('role'); if (!isWide() && !r.required) th.classList.add('opt'); th.title = isWide() ? (c === 0 ? '項目の列（棒グラフなら項目の名前、折れ線・面グラフなら横軸の値）' : '系列の列（1 列が 1 つの系列。1 行目を見出しにすると、見出しが系列の名前になります）') : (r.required ? 'この列の役割: ' + r.label : 'この列の役割: ' + r.label + '（省略できます）'); head.appendChild(th); });
   const body = t.createTBody();
   for (let r = 0; r < rows; r++) {
     const tr = body.insertRow(); tr.dataset.r = r;
@@ -277,9 +287,9 @@ function applyHeaderClass() { const t = document.querySelector('#grid table'); i
 function focusCell(r, c) { const el = document.querySelector('#grid input[data-r="' + r + '"][data-c="' + c + '"]'); if (el) { el.focus(); el.select(); } }
 function focusCaret(r, c) { const el = document.querySelector('#grid input[data-r="' + r + '"][data-c="' + c + '"]'); if (el) { el.focus(); const n = el.value.length; el.setSelectionRange(n, n); } }
 const gridEl = $('grid'), gridWrap = $('gridwrap');
-function growGridIfNeeded(el) {          // 行が足りなくなったら、作り直す。日本語の変換中に作り直すと壊れるので、確定してから
+function growGridIfNeeded(el) {          // 行・列が足りなくなったら、作り直す。日本語の変換中に作り直すと壊れるので、確定してから
   const r = Number(el.dataset.r), c = Number(el.dataset.c), t = gridEl.querySelector('table');
-  if (r + 1 + SPARE_ROWS > t.tBodies[0].rows.length) { renderGrid(); focusCaret(r, c); }
+  if (r + 1 + SPARE_ROWS > t.tBodies[0].rows.length || ncols() !== t.tBodies[0].rows[0].cells.length - 1) { renderGrid(); focusCaret(r, c); }
 }
 gridEl.addEventListener('input', e => {
   const el = e.target; if (!el.classList.contains('gc')) return;
@@ -296,7 +306,7 @@ gridEl.addEventListener('paste', e => {
   const rows = parseClip((e.clipboardData || window.clipboardData).getData('text'));
   if (!rows) return;
   e.preventDefault();
-  const r0 = Number(el.dataset.r), c0 = Number(el.dataset.c), n = roles().length;
+  const r0 = Number(el.dataset.r), c0 = Number(el.dataset.c), n = colCap();
   if (r0 === 0 && c0 === 0) grid = [];
   rows.forEach((row, i) => row.forEach((v, j) => { if (c0 + j < n) { ensureGrid(r0 + i, c0 + j); grid[r0 + i][c0 + j] = v; } }));
   if (Math.max(...rows.map(r => r.length)) + c0 > n) status('列が多いため、入る分だけ貼りました（列を選んで取り込むときは「CSV を開く…」へ）', 6000);
@@ -304,7 +314,7 @@ gridEl.addEventListener('paste', e => {
 });
 gridEl.addEventListener('keydown', e => {
   const el = e.target; if (!el.classList.contains('gc') || e.isComposing) return;
-  const r = Number(el.dataset.r), c = Number(el.dataset.c), n = roles().length;
+  const r = Number(el.dataset.r), c = Number(el.dataset.c), n = ncols();
   if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); const d = e.key === 'ArrowUp' ? -1 : 1; if (rowMove(rowTable, d, [r, r])) focusCell(r + d, c); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); if (fillDown(r, r, c, c)) { renderGrid(); syncGrid(); focusCell(r, c); } return; }
   if (e.key === 'Enter') { e.preventDefault(); focusCell(e.shiftKey ? Math.max(0, r - 1) : r + 1, c); }
@@ -416,7 +426,7 @@ function fillDown(r0, r1, c0, c1) {         // 範囲が 2 行以上なら先頭
   for (let r = r0 + 1; r <= r1; r++) for (let c = c0; c <= c1; c++) { ensureGrid(r, c); grid[r][c] = String((grid[r0] || [])[c] || ''); }
   return true;
 }
-function rowFill(t) { const [a, b] = t.range(); if (fillDown(a, b, 0, roles().length - 1)) { t.changed(); status('下へ埋めました', 3000); } }
+function rowFill(t) { const [a, b] = t.range(); if (fillDown(a, b, 0, ncols() - 1)) { t.changed(); status('下へ埋めました', 3000); } }
 async function openRowMenu(t, x, y) {
   const [a, b] = t.range(), n = b - a + 1, has = !!clipRows(await api().read_text()), u = ustack();
   showCtxMenu(x, y, [
@@ -491,7 +501,7 @@ async function cellCopy(cut) {
 async function cellPaste() {
   const q = cellRect(), rows0 = clipRows(await api().read_text());
   if (!rows0) { status('貼り付けるものが、クリップボードにありません', 4000); return; }
-  const n = roles().length, rows = rows0.length === 1 && rows0[0].length === 1 ? rows0 : clipCols(rows0);
+  const n = colCap(), rows = rows0.length === 1 && rows0[0].length === 1 ? rows0 : clipCols(rows0);
   const one = rows.length === 1 && rows[0].length === 1;
   if (one && (q.r1 > q.r0 || q.c1 > q.c0)) { for (let r = q.r0; r <= q.r1; r++) for (let c = q.c0; c <= q.c1; c++) { ensureGrid(r, c); grid[r][c] = String(rows[0][0]); } }
   else {
@@ -551,8 +561,8 @@ $('rowIns').onclick = () => { const r = rowRange() ? rowRange()[0] : curRow(); s
 $('rowDel').onclick = () => { const r = rowRange() ? rowRange()[0] : curRow(); selectGridRows(r, r); rowDelete(rowTable); };
 $('btnClear').onclick = () => { if (!grid.length) return; recordUndo(cur().txt); grid = []; renderGrid(); syncGrid(); };
 $('btnCopyTable').onclick = async () => {       // 列の名前（役割の名前）を 1 行目につけて、全行をコピーする。「1 行目は見出し」の行も、データとしてそのまま入る
-  const t = rowsToText(grid);
-  status(t && (await api().copy_text(roles().map(r => r.label).join('\t') + '\n' + t)) ? '表をコピーしました（1 行目が列の名前です。Excel などに貼り付けられます）' : (t ? 'コピーできませんでした' : '表が空です'), 4000);
+  const t = rowsToText(grid), heads = colLabels(isWide() ? Math.max(2, usedCols()) : roles().length);
+  status(t && (await api().copy_text(heads.join('\t') + '\n' + t)) ? '表をコピーしました（1 行目が列の名前です。Excel などに貼り付けられます）' : (t ? 'コピーできませんでした' : '表が空です'), 4000);
 };
 $('hasHeader').onchange = () => { cur().hasHeader = $('hasHeader').checked; applyHeaderClass(); refresh(); };
 
@@ -724,6 +734,15 @@ async function renderMap() {
     const lab = document.createElement('div'); lab.textContent = r.label + (r.required ? '' : '（省略可）');
     box.appendChild(lab); box.appendChild(sel);
   });
+  if (isWide()) {          // 横長の表: 項目の列を 1 つ選び、系列にする列（数の列）に印を付ける
+    const item = +box.querySelector('select').value, lab = document.createElement('div'), list = document.createElement('div');
+    lab.textContent = '系列の列'; list.style.cssText = 'display:flex;flex-wrap:wrap;gap:2px 14px';
+    names.forEach((nm, i) => {
+      const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.value = i; c.checked = i !== item && types[i] === 'quantitative';
+      l.style.cssText = 'display:flex;align-items:center;gap:4px'; l.appendChild(c); l.appendChild(document.createTextNode(nm || ('列' + (i + 1)))); list.appendChild(l);
+    });
+    box.appendChild(lab); box.appendChild(list);
+  }
   $('impOk').disabled = false;
   $('sampleTbl').innerHTML = '<tr>' + names.map(x => `<th>${esc(x)}</th>`).join('') + '</tr>' + t.rows.slice(0, 5).map(r => '<tr>' + names.map((_, i) => `<td>${esc(r[i] || '')}</td>`).join('') + '</tr>').join('');
 }
@@ -732,7 +751,9 @@ $('ptext').addEventListener('input', () => analyzeImport($('ptext').value));
 $('impCancel').onclick = () => $('importDlg').close();
 $('impOk').onclick = () => {
   const t = imp.t; if (!t) return;
-  const sel = [...$('impMap').querySelectorAll('select')].map(s => +s.value), hdr = $('impHeader').checked;
+  let sel = [...$('impMap').querySelectorAll('select')].map(s => +s.value);
+  const hdr = $('impHeader').checked;
+  if (isWide()) sel = sel.concat([...$('impMap').querySelectorAll('input[type=checkbox]')].filter(c => c.checked).map(c => +c.value).filter(i => i !== sel[0]));
   recordUndo(cur().txt);
   const body = t.rows.map(r => sel.map(i => (i >= 0 ? (r[i] || '') : '')));
   const head = sel.map(i => (i >= 0 ? t.names[i] : ''));

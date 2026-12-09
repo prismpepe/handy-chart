@@ -56,7 +56,7 @@ def drawn(n=1):
 def drive():
     time.sleep(4)
     check("起動すると、棒グラフのサンプルが描かれる", drawn(), True)
-    check("見出し（月・売上・店舗）が軸と凡例に出る", [t in js("document.getElementById('chart').textContent") for t in ('売上', '店舗', '東京', '大阪')], [True] * 4)
+    check("見出し（月・東京・大阪）が、軸の題と、系列の名前（凡例）に出る", [t in js("document.getElementById('chart').textContent") for t in ('月', '系列', '東京', '大阪')], [True] * 4)
     for k in ('bar', 'line', 'area', 'scatter', 'pie', 'histogram', 'boxplot', 'heatmap'):
         tab(k); time.sleep(.6)
         ok = drawn()
@@ -79,22 +79,22 @@ def drive():
     js("undoStep(-1); null"); time.sleep(.5)
     # 見出し行
     js("var o = document.getElementById('opt_orient'); o.value = 'v'; o.dispatchEvent(new Event('change')); null"); time.sleep(.8)
-    check("1 行目は見出し: 見出しの文字が軸の題になる", js("JSON.parse(document.getElementById('code').value).layer[0].encoding.y.title"), '売上')
+    check("1 行目は見出し: 見出しの文字が軸の題になり、系列の名前になる", [js("JSON.parse(document.getElementById('code').value).layer[0].encoding.x.title"), js("[...new Set(JSON.parse(document.getElementById('code').value).data.values.map(d => d.s))].join(',')")], ['月', '東京,大阪'])
     js("var h = document.getElementById('hasHeader'); h.checked = false; h.dispatchEvent(new Event('change')); null"); time.sleep(.8)
     check("見出しにしないと、題は役割の名前になり、見出し行もデータになる", [js("JSON.parse(document.getElementById('code').value).layer[0].encoding.y.title"), js("JSON.parse(document.getElementById('code').value).data.values.length")], ['値', 6])
     js("var h = document.getElementById('hasHeader'); h.checked = true; h.dispatchEvent(new Event('change')); null"); time.sleep(.5)
     # 行の操作
     js("selectGridRows(1, 2); rowDuplicate(rowTable); null"); time.sleep(.6)
-    check("行の複製: 選んだ 2 行が、すぐ下に複製される", [js("grid.length"), js("grid[3].join('|') === grid[1].join('|')")], [9, True])
+    check("行の複製: 選んだ 2 行が、すぐ下に複製される", [js("grid.length"), js("grid[3].join('|') === grid[1].join('|')")], [6, True])
     js("undoStep(-1); null"); time.sleep(.4)
-    check("行の複製を、元に戻せる", js("grid.length"), 7)
+    check("行の複製を、元に戻せる", js("grid.length"), 4)
     js("selectGridRows(2, 2); rowMove(rowTable, -1); null"); time.sleep(.4)
     check("行の移動: 上へ動く", js("grid[1][0]"), '2月')
     js("undoStep(-1); selectGridRows(1, 1); rowDelete(rowTable); null"); time.sleep(.4)
-    check("行の削除", js("grid.length"), 6)
+    check("行の削除", js("grid.length"), 3)
     js("undoStep(-1); null"); time.sleep(.3)
     js("selectGridRows(1, 1); rowInsert(rowTable); null"); time.sleep(.3)
-    check("行の挿入: 選んだ行の上に、空の行が入る", [js("grid.length"), js("grid[1].join('') === ''")], [8, True])
+    check("行の挿入: 選んだ行の上に、空の行が入る", [js("grid.length"), js("grid[1].join('') === ''")], [5, True])
     js("undoStep(-1); null"); time.sleep(.3)
     # セルの範囲
     js("setCellSel({r0: 1, c0: 0, r1: 2, c1: 1}); cellClear(); null"); time.sleep(.5)
@@ -112,6 +112,10 @@ def drive():
     check("テーマを既定に戻すと、config が無くなる", js("'config' in JSON.parse(document.getElementById('code').value)"), False)
     # Markdown
     check("Markdown 用の文字は、```vega-lite で囲まれる", [js("mdText().startsWith('```vega-lite\\n')"), js("mdText().trimEnd().endsWith('```')")], [True, True])
+    # 横長の表: 系列の列を足すと、系列が増える（列は何列でも）
+    js("var i = document.querySelector('#grid input[data-r=\"0\"][data-c=\"3\"]'); i.value = '名古屋'; i.dispatchEvent(new Event('input', {bubbles: true})); var j = document.querySelector('#grid input[data-r=\"1\"][data-c=\"3\"]'); j.value = '70'; j.dispatchEvent(new Event('input', {bubbles: true})); null"); time.sleep(1)
+    check("系列の列を足せる（右に空の列が添えられ、系列が 3 つになる）", [js("[...new Set(JSON.parse(document.getElementById('code').value).data.values.map(d => d.s))].join(',')"), js("document.querySelectorAll('#grid thead th').length")], ['東京,大阪,名古屋', 6])
+    js("undoStep(-1); undoStep(-1); null"); time.sleep(.6)
     # Markdown に貼ったとき、高さが内容で決まる場所でも、図が伸び続けない
     check("コードの大きさは数（container ではない）", js("(() => { const s = JSON.parse(document.getElementById('code').value); return [s.width, s.height].join(','); })()"), '640,380')
     js("window.__h = null; (async () => { const d = document.createElement('div'); d.id = '__md'; document.body.appendChild(d); await vegaEmbed(d, JSON.parse(document.getElementById('code').value), {actions: false, renderer: 'svg'}); const h1 = d.getBoundingClientRect().height; await new Promise(r => setTimeout(r, 1500)); window.__h = [Math.round(h1), Math.round(d.getBoundingClientRect().height)]; d.remove(); })(); null")
@@ -136,7 +140,7 @@ def drive():
     check("「見出し付きでコピー」のボタンは無い", js("document.getElementById('btnCopyHead') === null"), True)
     js("window.__c = null; window.__orig = window.pywebview.api.copy_text; window.pywebview.api.copy_text = async t => { window.__c = t; return true; }; document.getElementById('btnCopyTable').click(); null"); time.sleep(.6)
     js("window.pywebview.api.copy_text = window.__orig; null")
-    check("表のコピーは、列の名前（役割の名前）が 1 行目で、そのあとに全行（見出し行も）", js("window.__c.split(String.fromCharCode(10)).slice(0, 3).join('/')"), '項目'+chr(9)+'値'+chr(9)+'系列/月'+chr(9)+'売上'+chr(9)+'店舗/1月'+chr(9)+'120'+chr(9)+'東京')
+    check("表のコピーは、列の名前（項目（1 列目）／系列 1／系列 2）が 1 行目で、そのあとに全行（見出し行も）", js("window.__c.split(String.fromCharCode(10)).slice(0, 3).join('/')"), '項目（1 列目）'+chr(9)+'系列 1'+chr(9)+'系列 2/月'+chr(9)+'東京'+chr(9)+'大阪/1月'+chr(9)+'120'+chr(9)+'90')
     # 入力の保存・読み込み（Python 側と同じ形で往復）
     js("window.__d = {format: 'HandyChart-input', version: 1, kind: 'bar', text: cur().txt, hasHeader: cur().hasHeader, opts: cur().opts}; null")
     check("入力のデータを、Python 側が読める", app.parse_project(json.dumps(json.loads(js("JSON.stringify(window.__d)"))))[1], '')
@@ -147,6 +151,15 @@ def drive():
     check("取り込み: 列が読まれ、項目＝ことば・値＝数が既定で選ばれる", [js("document.getElementById('impInfo').textContent"), js("[...document.querySelectorAll('#impMap select')].map(s => s.value).join(',')")], ['3 行・3 列を読み取りました。', '0,1'])
     js("document.getElementById('impOk').click(); null"); time.sleep(1)
     check("取り込み: 見出し行つきで表に入る", [js("cur().txt"), js("cur().hasHeader"), '部署' in js("document.getElementById('chart').textContent")], ['部署\t人数\n営業\t12\n開発\t20\n総務\t5', True, True])
+    # 横長の表（棒グラフ）の取り込み: 項目の列を選び、系列の列に印を付ける
+    tab('bar'); time.sleep(.5)
+    NL, TB = chr(10), chr(9)
+    csv2 = NL.join(["月,売上,利益,メモ", "1月,120,30,a", "2月,150,45,b"])
+    js("openImport(%s, 'テスト', false); null" % json.dumps(csv2, ensure_ascii=False)); time.sleep(1.2)
+    check("横長の取り込み: 数の列（売上・利益）に、系列の印が付く", js("[...document.querySelectorAll('#impMap input[type=checkbox]')].map(c => c.checked).join(',')"), 'false,true,true,false')
+    js("document.getElementById('impOk').click(); null"); time.sleep(1)
+    check("横長の取り込み: 項目＋系列 2 列が、見出し行つきで表に入る", [js("cur().txt"), js("cur().hasHeader")], [NL.join([TB.join(["月", "売上", "利益"]), TB.join(["1月", "120", "30"]), TB.join(["2月", "150", "45"])]), True])
+    tab('pie'); time.sleep(.5)
     # 数値でない行は警告
     js("var i = document.querySelector('#grid input[data-r=\"1\"][data-c=\"1\"]'); i.value = 'あ'; i.dispatchEvent(new Event('input', {bubbles: true})); null"); time.sleep(.8)
     check("数値でない行は、警告に出る", js("document.querySelectorAll('#warns .w').length"), 1)
