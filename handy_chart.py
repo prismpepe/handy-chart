@@ -56,8 +56,13 @@ def resource_path(name):
 
 def kinds_info():
     # 横長の表（棒・折れ線・面）は、画面には「項目」の列だけを役割として渡す。2 列目から先は、系列の列（何列でも）
-    return [{"key": k, "label": d["label"], "wide": bool(d.get("wide")),
-             "roles": [{"key": r[0], "label": r[1], "required": bool(r[2]), "type": r[3]} for r in (d["roles"][:1] if d.get("wide") else d["roles"])],
+    def roles_of(d):
+        if not d.get("wide"):
+            return d["roles"]
+        return d["roles"][1:2] if d.get("matrix") else d["roles"][:1]       # 横長の表は、1 列目の役割だけ（ヒートマップは「縦」の列）
+    return [{"key": k, "label": d["label"], "wide": bool(d.get("wide")), "matrix": bool(d.get("matrix")),
+             "heads": d.get("heads") or [roles_of(d)[0][1] + "（1 列目）", "系列 "] if d.get("wide") else [],
+             "roles": [{"key": r[0], "label": r[1], "required": bool(r[2]), "type": r[3]} for r in roles_of(d)],
              "opts": C.DEFAULT_OPTS[k]} for k, d in C.KINDS.items()]
 
 

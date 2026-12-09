@@ -186,7 +186,7 @@ const HINTS = {
   pie: '全体に対する割合を、円で見ます。項目は 6 つ前後までが読みやすいです。',
   histogram: '値の分布（どの範囲に何件あるか）を、棒で見ます。値の列だけを入れます。',
   boxplot: '値のばらつき（中央値・四分位・外れ値）を、項目ごとに比べます。',
-  heatmap: '「横」と「縦」の組み合わせごとの値を、色の濃さで見ます。',
+  heatmap: '縦の項目と横の項目の組み合わせごとの値を、色の濃さで見ます。1 列目が縦の項目、1 行目（見出し）が横の項目、マスが値の、クロス集計表の形です。',
 };
 const deep = o => JSON.parse(JSON.stringify(o));
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -200,8 +200,8 @@ function colCap() { return isWide() ? MAX_COLS : roles().length; }          // �
 function usedCols() { return Math.max(0, ...grid.map(r => { let k = r.length; while (k && !String(r[k - 1] || '').trim()) k--; return k; })); }
 function ncols() { return isWide() ? Math.min(MAX_COLS, Math.max(3, usedCols() + 1)) : roles().length; }      // 横長は、書いてある列の右に、空の 1 列を添える
 function colLabels(n) {
-  const R = roles();
-  return Array.from({ length: n }, (_, c) => isWide() ? (c === 0 ? R[0].label + '（1 列目）' : '系列 ' + c) : R[c].label + (R[c].required ? '' : '（省略可）'));
+  const R = roles(), H = KINDS[kind].heads;
+  return Array.from({ length: n }, (_, c) => isWide() ? (c === 0 ? H[0] : H[1] + c) : R[c].label + (R[c].required ? '' : '（省略可）'));
 }
 
 // ---- 表の中身: 正本は cur().txt（タブ区切り）。grid は、それを行の配列にしたもの
@@ -271,7 +271,7 @@ function renderGrid() {
   const t = document.createElement('table'); t.className = 'grid';
   const head = t.createTHead().insertRow();
   const corner = document.createElement('th'); corner.className = 'rn'; head.appendChild(corner);
-  labels.forEach((lab, c) => { const r = R[c] || R[0], th = document.createElement('th'); th.textContent = lab; th.classList.add('role'); if (!isWide() && !r.required) th.classList.add('opt'); th.title = isWide() ? (c === 0 ? '項目の列（棒グラフなら項目の名前、折れ線・面グラフなら横軸の値）' : '系列の列（1 列が 1 つの系列。1 行目を見出しにすると、見出しが系列の名前になります）') : (r.required ? 'この列の役割: ' + r.label : 'この列の役割: ' + r.label + '（省略できます）'); head.appendChild(th); });
+  labels.forEach((lab, c) => { const r = R[c] || R[0], th = document.createElement('th'); th.textContent = lab; th.classList.add('role'); if (!isWide() && !r.required) th.classList.add('opt'); th.title = isWide() ? (KINDS[kind].matrix ? (c === 0 ? '縦の項目の列（行の名前）' : '横の項目の列（1 行目を見出しにすると、見出しが横の項目の名前になります。マスが値）') : (c === 0 ? '項目の列（棒グラフなら項目の名前、折れ線・面グラフなら横軸の値）' : '系列の列（1 列が 1 つの系列。1 行目を見出しにすると、見出しが系列の名前になります）')) : (r.required ? 'この列の役割: ' + r.label : 'この列の役割: ' + r.label + '（省略できます）'); head.appendChild(th); });
   const body = t.createTBody();
   for (let r = 0; r < rows; r++) {
     const tr = body.insertRow(); tr.dataset.r = r;
@@ -761,7 +761,7 @@ async function renderMap() {
   });
   if (isWide()) {          // 横長の表: 項目の列を 1 つ選び、系列にする列（数の列）に印を付ける
     const item = +box.querySelector('select').value, lab = document.createElement('div'), list = document.createElement('div');
-    lab.textContent = '系列の列'; list.style.cssText = 'display:flex;flex-wrap:wrap;gap:2px 14px';
+    lab.textContent = KINDS[kind].matrix ? '横の項目にする列' : '系列の列'; list.style.cssText = 'display:flex;flex-wrap:wrap;gap:2px 14px';
     names.forEach((nm, i) => {
       const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.value = i; c.checked = i !== item && types[i] === 'quantitative';
       l.style.cssText = 'display:flex;align-items:center;gap:4px'; l.appendChild(c); l.appendChild(document.createTextNode(nm || ('列' + (i + 1)))); list.appendChild(l);

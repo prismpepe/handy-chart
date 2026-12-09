@@ -112,7 +112,7 @@ KINDS = {
     "pie": {"label": "円グラフ", "roles": [("c", "項目", 1, "cat"), ("v", "値", 1, "num")]},
     "histogram": {"label": "ヒストグラム", "roles": [("v", "値", 1, "num")]},
     "boxplot": {"label": "箱ひげ図", "roles": [("c", "項目", 0, "cat"), ("v", "値", 1, "num")]},
-    "heatmap": {"label": "ヒートマップ", "roles": [("x", "横", 1, "cat"), ("y", "縦", 1, "cat"), ("v", "値", 1, "num")]},
+    "heatmap": {"label": "ヒートマップ", "wide": True, "matrix": True, "heads": ["縦の項目（1 列目）", "横の項目 "], "roles": [("x", "横", 1, "cat"), ("y", "縦", 1, "cat"), ("v", "値", 1, "num")]},
 }
 
 SCHEMES = ["tableau10", "category10", "set2", "pastel1", "dark2", "blues", "greens", "oranges", "reds", "viridis", "plasma", "turbo"]
@@ -159,6 +159,31 @@ def _widen(names, rows, keep_series=False):
     return [item, one, "系列"], out, warns, [(j, sname(j)) for j in series]
 
 
+def _matrix(names, rows):
+    """ヒートマップの表は、クロス集計の形（1 列目が縦の項目、1 行目が横の項目、マスが値）。
+    内部の「横｜縦｜値」の縦長に直す。戻り値は (見出し, 行, 警告)。"""
+    names = list(names or [])
+    ncol = max([len(r) for r in rows] + [len(names), 2])
+    cell = lambda r, j: (str(r[j]).strip() if j < len(r) and r[j] is not None else "")
+    cname = lambda j: (names[j].strip() if j < len(names) and names[j] and names[j].strip() else "列 %d" % j)
+    cols = [j for j in range(1, ncol) if any(cell(r, j) for r in rows)]
+    row_title = (names[0].strip() if names and names[0] and names[0].strip() else "") or "縦"
+    warns, out = [], []
+    for ri, r in enumerate(rows):
+        for j in cols:
+            raw = cell(r, j)
+            if raw == "":
+                continue
+            if not cell(r, 0):
+                warns.append("%d 行目は、行の名前（1 列目）が空のため、値を除きました" % (ri + 1))
+                break
+            if parse_number(raw) is None:
+                warns.append("%d 行目の「%s」が数値ではないため、この値を除きました: %s" % (ri + 1, cname(j), raw[:20]))
+                continue
+            out.append([cname(j), cell(r, 0), raw])
+    return ["横", row_title, "値"], out, warns
+
+
 def build(kind, names, rows, opts=None):
     """kind: 図の種類 / names: 各列の見出し（空なら役割の名前）/ rows: 行の一覧（文字）/ opts: 設定。
     戻り値は {"spec": 辞書か None, "warnings": [...], "error": ""}。"""
@@ -169,9 +194,13 @@ def build(kind, names, rows, opts=None):
     warns = []
     if KINDS[kind].get("wide"):
         if rows and not any(str(v).strip() for r in rows for v in r[1:]):
-            return _fail("系列の列（2 列目から）に値がありません")
-        names, rows, warns, snames = _widen(names, rows, keep_series=(kind == "combo"))
-        opts = dict(opts, _series=snames)
+            return _fail(("値のマス（2 列目から）" if KINDS[kind].get("matrix") else "系列の列（2 列目から）") + "に値がありません")
+        if KINDS[kind].get("matrix"):
+            names, rows, warns = _matrix(names, rows)
+            opts = dict(opts, _matrix=True)
+        else:
+            names, rows, warns, snames = _widen(names, rows, keep_series=(kind == "combo"))
+            opts = dict(opts, _series=snames)
         if not rows and warns:
             return {"spec": None, "warnings": warns, "error": "数値の読み取れる値がありません"}
     titles = {}
@@ -382,7 +411,7 @@ def _boxplot(data, types, titles, used, opts, scheme):
 
 
 def _heatmap(data, types, titles, used, opts, scheme):
-    enc = {"x": {"field": "x", "type": "nominal", "title": titles["x"], "axis": {"labelAngle": 0}, "sort": None},
+    enc = {"x": {"field": "x", "type": "nominal", "title": None if opts.get("_matrix") else titles["x"], "axis": {"labelAngle": 0}, "sort": None},
            "y": {"field": "y", "type": "nominal", "title": titles["y"], "sort": None},
            "color": {"field": "v", "type": "quantitative", "title": titles["v"], "scale": {"scheme": scheme or "blues"}}}
     layers = [{"mark": {"type": "rect", "tooltip": True}, "encoding": enc}]
@@ -445,5 +474,5 @@ SAMPLES = {
     "pie": (["部門", "人数"], [["営業", "12"], ["開発", "20"], ["総務", "5"], ["製造", "18"]]),
     "histogram": (["点数"], [[str(v)] for v in (45, 52, 58, 60, 62, 65, 66, 68, 70, 71, 72, 73, 75, 76, 78, 80, 82, 85, 88, 92, 95)]),
     "boxplot": (["クラス", "点数"], [[c, str(v)] for c, vs in (("A", (55, 62, 70, 74, 78, 85, 90)), ("B", (40, 58, 65, 68, 72, 75, 95)), ("C", (60, 64, 66, 70, 71, 73, 76))) for v in vs]),
-    "heatmap": (["曜日", "時間帯", "来店数"], [[d, t, str(n)] for d, row in (("月", (3, 9, 5)), ("火", (4, 8, 6)), ("水", (2, 7, 4)), ("木", (5, 11, 7)), ("金", (8, 15, 12))) for t, n in zip(("朝", "昼", "夕"), row)]),
+    "heatmap": (["曜日", "朝", "昼", "夕"], [["月", "3", "9", "5"], ["火", "4", "8", "6"], ["水", "2", "7", "4"], ["木", "5", "11", "7"], ["金", "8", "15", "12"]]),
 }

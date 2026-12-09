@@ -170,6 +170,11 @@ def drive():
     js("document.getElementById('impOk').click(); null"); time.sleep(1)
     check("横長の取り込み: 項目＋系列 2 列が、見出し行つきで表に入る", [js("cur().txt"), js("cur().hasHeader")], [NL.join([TB.join(["月", "売上", "利益"]), TB.join(["1月", "120", "30"]), TB.join(["2月", "150", "45"])]), True])
     tab('pie'); time.sleep(.5)
+    # ヒートマップ: クロス集計の形（1 列目が縦の項目、1 行目が横の項目）
+    tab('heatmap'); time.sleep(.8)
+    check("ヒートマップ: 表の列名は「縦の項目（1 列目）／横の項目 1…」", js("[...document.querySelectorAll('#grid thead th[data-c], #grid thead th')].slice(1, 4).map(t => t.textContent).join('/')"), '縦の項目（1 列目）/横の項目 1/横の項目 2')
+    check("ヒートマップ: マス（5 行 × 3 列 = 15）が値になり、図に出る", [js("JSON.parse(document.getElementById('code').value).data.values.length"), drawn()], [15, True])
+    tab('pie'); time.sleep(.5)
     # 数値でない行は警告
     js("var i = document.querySelector('#grid input[data-r=\"1\"][data-c=\"1\"]'); i.value = 'あ'; i.dispatchEvent(new Event('input', {bubbles: true})); null"); time.sleep(.8)
     check("数値でない行は、警告に出る", js("document.querySelectorAll('#warns .w').length"), 1)

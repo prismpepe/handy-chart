@@ -159,3 +159,20 @@ def test_複合_棒と折れ線を重ねる():
     assert r["error"] == "" and [l["mark"]["type"] for l in r["spec"]["layer"]] == ["bar"]
     sp = C.build("combo", names, rows, {"marks": ["line", "line"], "dual": True})["spec"]
     assert [l["mark"]["type"] for l in sp["layer"]] == ["line"] and "resolve" not in sp
+
+
+def test_ヒートマップはクロス集計の形():
+    # 1 列目が縦の項目、1 行目（見出し）が横の項目、マスが値
+    names, rows = C.SAMPLES["heatmap"]
+    assert names == ["曜日", "朝", "昼", "夕"] and all(len(r) == 4 for r in rows)
+    r = C.build("heatmap", names, rows)
+    assert r["error"] == ""
+    d = r["spec"]["data"]["values"]
+    assert len(d) == 15 and d[0] == {"x": "朝", "y": "月", "v": 3}
+    enc = r["spec"]["layer"][0]["encoding"]
+    assert enc["y"]["title"] == "曜日" and enc["x"]["title"] is None     # 横の項目は見出しそのもの（軸の題は要らない）
+    # 空のマスは塗らない。見出しが無い列は「列 N」。数値でないマスは警告
+    r = C.build("heatmap", ["曜日"], [["月", "1", ""], ["火", "x", "4"]])
+    assert {d["x"] for d in r["spec"]["data"]["values"]} == {"列 1", "列 2"}
+    assert any("2 行目の「列 1」" in w for w in r["warnings"]) and len(r["spec"]["data"]["values"]) == 2
+    assert "値のマス" in C.build("heatmap", ["曜日", "朝"], [["月", ""], ["火", ""]])["error"]
