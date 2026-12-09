@@ -12,6 +12,7 @@ import sys
 
 from handy_core import clipboard, dialogs, runtime
 
+import applog
 import chartspec as C
 import winplace
 
@@ -23,6 +24,7 @@ REPO_URL = "https://github.com/prismpepe/handy-chart"
 MAX_FILE = 20_000_000
 
 settings = runtime.Settings(APP_DIR)
+applog.configure(os.path.join(os.path.dirname(settings.path()), "HandyChart.log"), True)
 VENDOR = {"vega": "vega.min.js", "vega-lite": "vega-lite.min.js", "vega-embed": "vega-embed.min.js"}
 
 
@@ -143,7 +145,27 @@ class Api:
             merged.update({k: v for k, v in prefs.items() if isinstance(k, str) and isinstance(v, (str, int, bool))})
             data["prefs"] = merged
             settings.save(data)
+            if "log" in prefs:
+                applog.set_enabled(prefs["log"])
+                if prefs["log"]:
+                    applog.log("ログを、オンにしました")
         return True
+
+    def log(self, msg):
+        """画面（JavaScript）の記録を、ログへ書く。"""
+        applog.log("画面: %s" % (msg,))
+        return True
+
+    def log_info(self):
+        """ログの置き場所と、オンかどうか。"""
+        return {"path": applog.path(), "on": applog.enabled()}
+
+    def open_log_folder(self):
+        p = applog.path()
+        if p and os.path.isdir(os.path.dirname(p)):
+            os.startfile(os.path.dirname(p))
+            return True
+        return False
 
     def build(self, kind, names, rows, opts):
         return C.build(kind, names or [], rows or [], opts or {})
@@ -286,12 +308,19 @@ def main():
     import webview
     geo = settings.load().get("window") or {}
     place = winplace.initial_placement(geo)
+    applog.configure(applog.path(), settings.load().get("prefs", {}).get("log", True) is not False)
+    applog.log("起動: %s / Python %s / %s / %s" % (APP_TITLE, sys.version.split()[0], sys.platform, sys.executable))
+    sys.excepthook = lambda t, v, tb: applog.log("未処理の例外: %s: %s" % (t.__name__, v))
     api = Api()
     window = webview.create_window(APP_TITLE, html=build_html(), js_api=api, min_size=(900, 560), **place)
     api._window = window
-    window.events.loaded += lambda: winplace.restore(window, geo)
-    window.events.closing += lambda: winplace.save(window, settings)
-    webview.start()
+    window.events.loaded += lambda: (applog.log("画面を読み込みました"), winplace.restore(window, geo), applog.log("ウィンドウの位置と大きさを戻しました: %s" % (geo,)))
+    window.events.closing += lambda: (applog.log("終了します"), winplace.save(window, settings))
+    try:
+        webview.start()
+    except Exception as e:
+        applog.log("webview.start が失敗: %s: %s" % (type(e).__name__, e))
+        raise
 
 
 if __name__ == "__main__":

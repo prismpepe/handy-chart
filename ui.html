@@ -177,12 +177,21 @@ dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1
   <h3>__APP_NAME__ v__APP_VERSION__</h3>
   <p class="hint">表・CSV から、Vega-Lite のグラフを作ります。ふだんはネットワークに接続しません（「CSV / JSON を使う」で URL を指定したときだけ、その URL に接続します）。</p>
   <div id="aNotices"></div>
-  <div class="btns"><button id="aClose" class="primary">閉じる</button></div>
+  <label class="row chk" style="margin-top:10px"><input type="checkbox" id="aLog"><span class="k">動作の記録（ログ）を残す</span></label>
+  <p class="hint" style="margin:0 0 4px">起動・終了・エラーだけを記録します（表やグラフの中身は書きません）。動作が不安定なときの手がかりになります。</p>
+  <div class="btns"><button id="aLogOpen" title="ログのファイルがあるフォルダーを開きます">ログの場所を開く</button><span style="flex:1"></span><button id="aClose" class="primary">閉じる</button></div>
 </dialog>
 
 <script>
 const $ = id => document.getElementById(id);
 const api = () => window.pywebview && window.pywebview.api;
+const T0 = performance.now(), logQueue = [];
+function logMsg(m) {         // 本体に渡す（本体の準備前なら、ためておく）。ログが止まっていれば、本体が捨てる
+  const a = api(); const t = '+' + Math.round(performance.now() - T0) + 'ms ' + m;
+  if (a && typeof a.log === 'function') { while (logQueue.length) a.log(logQueue.shift()); a.log(t); } else logQueue.push(t);
+}
+window.addEventListener('error', e => logMsg('エラー: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')'));
+window.addEventListener('unhandledrejection', e => logMsg('未処理の失敗: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
 const MIN_ROWS = 8, SPARE_ROWS = 3, DEFAULT_W = 640, DEFAULT_H = 380;       // 図の既定の大きさ（chartspec.py と同じ）
 const THEMES = [['', '既定'], ['excel', 'Excel'], ['ggplot2', 'ggplot2'], ['quartz', 'Quartz'], ['vox', 'Vox'], ['fivethirtyeight', 'FiveThirtyEight'], ['latimes', 'LA Times'],
   ['urbaninstitute', 'Urban Institute'], ['googlecharts', 'Google Charts'], ['powerbi', 'Power BI'], ['carbonwhite', 'Carbon（白）'], ['dark', 'ダーク']];
@@ -625,9 +634,9 @@ let booted = false, bootTries = 0;
 async function boot() {
   if (booted) return;
   booted = true;
-  try { await bootMain(); }
+  try { logMsg('起動の処理を始めます'); await bootMain(); logMsg('起動が完了しました（種類 ' + Object.keys(KINDS).length + '）'); }
   catch (e) {
-    booted = false; bootTries++;
+    booted = false; bootTries++; logMsg('起動に失敗（' + bootTries + ' 回目）: ' + (e && e.message || e));
     $('empty').style.display = ''; $('empty').textContent = '起動しています…（' + bootTries + ' 回目のやり直し）' + (bootTries > 3 ? ' ' + (e && e.message || e) : '');
     if (bootTries < 40) setTimeout(boot, 1000);
   }
@@ -636,6 +645,7 @@ window.addEventListener('pywebviewready', boot);
 async function bootMain() {
   for (let i = 0; i < 1200 && !(api() && typeof api().get_kinds === 'function'); i++) await new Promise(r => setTimeout(r, 50));
   if (!(api() && typeof api().get_kinds === 'function')) throw new Error('アプリの本体に接続できません');
+  logMsg('本体に接続しました');
   const info = await api().get_kinds();
   SAMPLES = info.samples;
   info.kinds.forEach(k => { KINDS[k.key] = k; });
@@ -1004,7 +1014,9 @@ window.addEventListener('resize', () => { if (code.style.height) setCodeH(code.g
 window.addEventListener('resize', () => { if (lastSpec && view) refresh(); });
 
 // ---- このアプリについて
-$('btnAbout').onclick = async () => { $('aNotices').textContent = await api().get_notices(); $('adlg').showModal(); };
+$('btnAbout').onclick = async () => { $('aNotices').textContent = await api().get_notices(); try { $('aLog').checked = (await api().log_info()).on; } catch (e) { } $('adlg').showModal(); };
+$('aLog').onchange = () => { try { api().set_prefs({ log: $('aLog').checked }); } catch (e) { } status($('aLog').checked ? '動作の記録（ログ）を残します' : '動作の記録（ログ）を止めました', 3000); };
+$('aLogOpen').onclick = async () => { try { if (!(await api().open_log_folder())) status('ログのフォルダーがまだありません（何も記録されていません）', 4000); } catch (e) { } };
 $('aClose').onclick = () => $('adlg').close();
 window.addEventListener('DOMContentLoaded', boot);
 </script>

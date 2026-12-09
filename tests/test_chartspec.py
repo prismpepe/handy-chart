@@ -371,3 +371,37 @@ def test_fontsize_option():
     assert '"fontSize": 24' in __import__("json").dumps(spec)      # 値の文字（既定 12）も 2 倍
     spec = C.build("bar", ["項目", "値"], [["a", "1"]], {"fontsize": 2, "legendsize": 99})["spec"]
     assert "config" not in spec or ("legend" not in spec["config"] and "axis" not in spec["config"])
+
+
+def test_applog_toggle_and_rotation(tmp_path):
+    import applog
+    p = str(tmp_path / "sub" / "HandyChart.log")
+    old = (applog.path(), applog.enabled())
+    try:
+        applog.configure(p, True)
+        applog.log("一行目\n二行目")
+        text = open(p, encoding="utf-8").read()
+        assert "一行目" in text and text.count("\n") == 1        # 改行は 1 行にまとめる
+        applog.set_enabled(False)
+        applog.log("止めている間")
+        assert "止めている間" not in open(p, encoding="utf-8").read()
+        applog.set_enabled(True)
+        applog.MAX_BYTES, keep = 10, applog.MAX_BYTES
+        try:
+            applog.log("新しい行")
+        finally:
+            applog.MAX_BYTES = keep
+        assert (tmp_path / "sub" / "HandyChart.old.log").exists()
+        assert "新しい行" in open(p, encoding="utf-8").read()
+    finally:
+        applog.configure(*old)
+
+
+def test_applog_never_raises(tmp_path):
+    import applog
+    old = (applog.path(), applog.enabled())
+    try:
+        applog.configure(str(tmp_path), True)         # ファイルの代わりにフォルダー: 書けなくても、止まらない
+        applog.log("x")
+    finally:
+        applog.configure(*old)

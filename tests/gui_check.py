@@ -226,6 +226,13 @@ def drive():
     # チェックボックスの説明は、1 行に収まる（固定幅で、変なところで折り返さない）
     tab('line'); time.sleep(1)
     check("チェックボックスの説明が、折り返さない", js("(function(){var r=[]; document.querySelectorAll('#opts label.row.chk > span.k').forEach(function(e){ var h=parseFloat(getComputedStyle(e).lineHeight)||e.getBoundingClientRect().height; r.push(e.getBoundingClientRect().height <= h*1.5)}); return r.length > 0 && r.every(Boolean)})()"), True)
+    # ログ: 起動の経過が記録され、「情報」の窓から、オン・オフできる
+    info = {}
+    js("window.__li = null; window.pywebview.api.log_info().then(r => { window.__li = r; }); null"); wait("window.__li !== null", 10)
+    info = js("window.__li")
+    logtext = open(info["path"], encoding="utf-8").read() if info.get("path") and os.path.exists(info["path"]) else ""
+    check("ログに、起動の経過が残る", [info.get("on"), "起動が完了しました" in logtext, "画面: " in logtext], [True, True, True])
+    check("「情報」の窓に、ログのオン・オフの欄がある", js("!!document.getElementById('aLog') && !!document.getElementById('aLogOpen')"), True)
     # 外部の CSV を、data の url にそのまま書く（ネットワークが無いときは、この確認だけ飛ばす）
     URL = "https://vega.github.io/vega-lite/data/seattle-weather.csv"
     js("window.__f = null; window.pywebview.api.fetch_csv(%s).then(r => { window.__f = r; }); null" % json.dumps(URL))
