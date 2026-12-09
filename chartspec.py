@@ -317,6 +317,13 @@ def _sort_by(spec, key):
             _sort_by(v, key)
 
 
+def _bin_count(opts):
+    try:
+        return max(0, min(int(opts.get("bin") or 0), 100))
+    except (TypeError, ValueError):
+        return 0
+
+
 def build_url(kind, url, cols, coltypes, opts=None, groups=None):
     """外部の CSV（URL）を、data の url にそのまま書く仕様を作る。表に取り込まない（Markdown に貼っても、同じ URL から読む）。
     cols: 役割の順の列名（使わない役割は空）。coltypes: 各列の種類。opts の agg（集計）・timeunit（日付のまとめ方）で、
@@ -336,6 +343,7 @@ def build_url(kind, url, cols, coltypes, opts=None, groups=None):
     ok_num = lambda f: "isValid(datum[%s]) && isFinite(datum[%s])" % (json.dumps(f), json.dumps(f))
     agg = opts.get("agg") if kind in AGG_KINDS and opts.get("agg") in AGG_OPS else None
     tu = opts.get("timeunit") if kind in AGG_KINDS and opts.get("timeunit") in TIME_UNITS else None
+    nbin = _bin_count(opts) if kind == "bar" else 0
     warns, transform, titles, types, used, targets = [], [], {}, {}, [], []
     parse = {c: ("number" if t == "quantitative" else "date") for c, t in ctype.items() if t in ("quantitative", "temporal")}
     for key, label, req, vt in roles:
@@ -349,6 +357,8 @@ def build_url(kind, url, cols, coltypes, opts=None, groups=None):
         used.append(key)
         titles[key] = col
         typ = {"num": "quantitative", "cat": "nominal"}.get(vt) or ctype.get(col, "nominal")
+        if nbin and key == "c" and ctype.get(col) == "quantitative":
+            typ = "quantitative"
         types[key] = typ
         if typ == "quantitative":
             transform.append({"calculate": "toNumber(%s)" % q(col), "as": key})
@@ -363,6 +373,16 @@ def build_url(kind, url, cols, coltypes, opts=None, groups=None):
             titles[key] = "%s（%s）" % (col, TIME_UNIT_NAMES[tu])
         else:
             transform.append({"calculate": q(col), "as": key})
+    if nbin and types.get("c") == "quantitative":        # 横軸の数値を階級に分けて、数える（集計は、図の側でする）
+        transform = [t for t in transform if "aggregate" not in t]
+        y = {"aggregate": "count", "type": "quantitative", "title": "件数"}
+        if agg and agg != "count" and "v" in used:
+            y = {"aggregate": agg, "field": "v", "type": "quantitative", "title": "%s の%s" % (titles.get("v", "値"), AGG_OPS[agg])}
+        enc = {"x": {"field": "c", "type": "quantitative", "bin": {"maxbins": nbin}, "title": titles["c"]}, "y": y}
+        if "s" in used:
+            enc["color"] = {"field": "s", "type": "nominal", "title": titles.get("s", "系列")}
+        spec = {"mark": {"type": "bar", "tooltip": True}, "encoding": enc, "data": {"url": url, "format": {"type": "csv", **({"parse": parse} if parse else {})}}, "transform": transform}
+        return {"spec": _finish(kind, spec, opts), "warnings": warns, "error": ""}
     if tu and not targets:
         warns.append("日付のまとめ方は、日付の列にだけ使えます（日付の列が選ばれていません）")
     if agg and "v" in [k for k, *_r in roles]:

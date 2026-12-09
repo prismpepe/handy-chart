@@ -277,3 +277,11 @@ def test_URLの生データを_月ごとの平均などに集計する():
     # 複合: 系列の値（色分けの列の値）を渡すと、棒／線を選べる
     r = C.build_url("combo", url, ["date", "temp_max", "weather"], ["temporal", "quantitative", "nominal"], {"agg": "mean", "timeunit": "month", "marks": ["bar", "line"]}, ["sun", "rain"])
     assert [l["mark"]["type"] for l in r["spec"]["layer"]] == ["bar", "line"]
+
+
+def test_URLの棒グラフで_数値の列を階級に分けて件数を数える():
+    url = "https://vega.github.io/vega-lite/data/seattle-weather.csv"
+    r = C.build_url("bar", url, ["precipitation"], ["quantitative"], {"bin": 10, "agg": "count"})
+    assert r["error"] == ""
+    e = r["spec"]["encoding"]
+    assert e["x"]["bin"] == {"maxbins": 10} and e["y"]["aggregate"] == "count" and not any("aggregate" in t for t in r["spec"]["transform"])

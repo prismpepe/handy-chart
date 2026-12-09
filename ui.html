@@ -625,6 +625,7 @@ function renderOpts() {
   const REF_KINDS = ['bar', 'line', 'area', 'scatter', 'combo'];
   const refDefs = REF_KINDS.includes(kind) ? [{ k: 'refline', label: '基準線の値', type: 'num' }, { k: 'reflabel', label: '基準線の名前', type: 'text' }] : [];
   const srcDefs = cur().source && KINDS[kind].agg_ok ? [{ k: 'agg', label: '集計（値）', type: 'select', choices: [['', 'しない'], ['sum', '合計'], ['mean', '平均'], ['median', '中央値'], ['min', '最小'], ['max', '最大'], ['count', '件数']] }, { k: 'timeunit', label: '日付のまとめ方', type: 'select', choices: [['', 'しない'], ['year', '年'], ['yearmonth', '年月'], ['month', '月（1〜12 月）'], ['day', '曜日'], ['hours', '時']] }] : [];
+  if (cur().source && kind === 'bar') srcDefs.push({ k: 'bin', label: '横軸の数値を階級に分ける（階級数）', type: 'num' });
   const defs = srcDefs.concat(OPT_DEFS[kind]).concat(refDefs).concat([{ k: 'title', label: '表題', type: 'text' }, { k: 'width', label: '幅（px）', type: 'size' }, { k: 'height', label: '高さ（px）', type: 'size' }]), o = cur().opts, box = $('opts');
   box.innerHTML = '';
   for (const d of defs) {
