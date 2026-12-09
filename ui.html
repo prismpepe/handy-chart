@@ -112,8 +112,8 @@ dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1
     <div class="bar">
       <button id="rowIns" title="いま選んでいるセルの行の上に、空の行を入れます">行を挿入</button>
       <button id="rowDel" title="いま選んでいるセルの行を消します">行を削除</button>
-      <button id="btnUndo" title="Ctrl+Z">元に戻す</button><button id="btnRedo" title="Ctrl+Y">やり直す</button>
-      <button id="btnCopyTable" title="表の中身を、タブ区切りでコピーします（Excel に貼り付けられます）">表をコピー（Excel 用）</button>
+      <button id="btnCopyTable" title="表の中身を、Excel などに貼り付けられる形でコピーします">表をコピー（Excel 用）</button>
+      <button id="btnCopyHead" title="列の役割の名前（見出し）を 1 行目につけて、コピーします" hidden>見出し付きでコピー</button>
     </div>
     <label class="row chk"><input type="checkbox" id="hasHeader" checked> 1 行目は見出し（軸や凡例の題になります）</label>
     <div id="opts"></div>
@@ -551,15 +551,18 @@ function curRow() { return gridFocus.r; }
 $('rowIns').onclick = () => { const r = rowRange() ? rowRange()[0] : curRow(); selectGridRows(r, r); rowInsert(rowTable); };
 $('rowDel').onclick = () => { const r = rowRange() ? rowRange()[0] : curRow(); selectGridRows(r, r); rowDelete(rowTable); };
 $('btnClear').onclick = () => { if (!grid.length) return; recordUndo(cur().txt); grid = []; renderGrid(); syncGrid(); };
-$('btnUndo').onclick = () => undoStep(-1);
-$('btnRedo').onclick = () => undoStep(1);
-$('btnCopyTable').onclick = async () => { await api().copy_text(rowsToText(grid)); status('表をコピーしました（Excel に貼り付けられます）', 3000); };
+$('btnCopyTable').onclick = async () => { const t = rowsToText(grid); status(t && (await api().copy_text(t)) ? '表をコピーしました（Excel などに貼り付けられます）' : (t ? 'コピーできませんでした' : '表が空です'), 4000); };
+$('btnCopyHead').onclick = async () => {
+  const t = rowsToText(grid), h = roles().map(r => r.label);
+  status(t && (await api().copy_text(h.join('\t') + '\n' + t)) ? '見出し付きで表をコピーしました（1 行目が列の役割の名前です。貼り戻すときは「1 行目は見出し」を入れてください）' : (t ? 'コピーできませんでした' : '表が空です'), 6000);
+};
+function updateCopyHead() { $('btnCopyHead').hidden = cur().hasHeader; }       // 1 行目が見出しなら、表のコピーに見出しが入っている
 $('btnSample').onclick = () => {
   const s = SAMPLES[kind]; recordUndo(cur().txt);
-  cur().hasHeader = true; $('hasHeader').checked = true;
+  cur().hasHeader = true; $('hasHeader').checked = true; updateCopyHead();
   setText(rowsToText([s.names].concat(s.rows))); refresh();
 };
-$('hasHeader').onchange = () => { cur().hasHeader = $('hasHeader').checked; applyHeaderClass(); refresh(); };
+$('hasHeader').onchange = () => { cur().hasHeader = $('hasHeader').checked; applyHeaderClass(); updateCopyHead(); refresh(); };
 
 // ---- 図の種類
 async function boot() {
@@ -591,7 +594,7 @@ function selectKind(k) {
   $('kTitle').textContent = KINDS[k].label; $('kHint').textContent = HINTS[k] || '';
   try { api().set_prefs({ kind: k }); } catch (e) { }
   clearGridMark(); cellSel = null; gridFocus = { r: 0, c: 0 };
-  $('hasHeader').checked = cur().hasHeader;
+  $('hasHeader').checked = cur().hasHeader; updateCopyHead();
   textToGrid(cur().txt); renderGrid(); renderOpts(); refresh();
 }
 function renderOpts() {
@@ -737,7 +740,7 @@ $('impOk').onclick = () => {
   recordUndo(cur().txt);
   const body = t.rows.map(r => sel.map(i => (i >= 0 ? (r[i] || '') : '')));
   const head = sel.map(i => (i >= 0 ? t.names[i] : ''));
-  cur().hasHeader = hdr; $('hasHeader').checked = hdr;
+  cur().hasHeader = hdr; $('hasHeader').checked = hdr; updateCopyHead();
   setText(rowsToText(hdr ? [head].concat(body) : body)); refresh();
   $('importDlg').close(); status(`${t.rows.length} 行を取り込みました`, 4000);
 };
