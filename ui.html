@@ -53,6 +53,9 @@ label.row.chk { gap: 6px; }
 .codebar label.k { color: var(--muted); font-size: 12px; }
 #code { height: 200px; border: 0; border-top: 1px solid var(--border); border-radius: 0; font: 13px/1.45 Consolas, "BIZ UDGothic", monospace; resize: none; flex: none; white-space: pre; }
 #status { padding: 3px 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; min-height: 24px; }
+#vsplit { flex: none; height: 7px; margin: -3px 0; cursor: row-resize; position: relative; z-index: 5; touch-action: none; }
+#vsplit::after { content: ''; position: absolute; top: 3px; left: 0; right: 0; height: 1px; background: var(--border); }
+#vsplit:hover::after, #vsplit.drag::after { height: 3px; top: 2px; background: var(--accent); }
 /* 表 */
 #gridwrap { height: 260px; min-height: 100px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); resize: vertical; }
 #gridwrap:focus { outline: none; }
@@ -120,6 +123,7 @@ dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1
   <div id="splitter" role="separator" aria-orientation="vertical" title="ドラッグして、入力欄とチャートの幅を変えます（ダブルクリックで元の幅）"></div>
   <section id="right">
     <div id="preview"><div id="empty">左の表に値を入れると、ここにグラフが出ます。</div><div id="chart"></div><div id="perr"></div></div>
+    <div id="vsplit" role="separator" aria-orientation="horizontal" title="ドラッグして、チャートとコードの高さを変えます（ダブルクリックで元の高さ）"></div>
     <div class="codebar">
       <label class="k" for="theme">テーマ</label><select id="theme" title="グラフ全体の配色・書体（Vega のテーマ）。コードにも書き込まれるので、Markdown に貼っても同じ見た目になります"></select>
       <span class="grow"></span>
@@ -570,6 +574,8 @@ async function boot() {
   await loadVega();
   const prefs = await api().get_prefs();
   if (THEMES.some(t => t[0] === prefs.theme)) $('theme').value = prefs.theme;
+  if (Number.isInteger(prefs.leftW) && prefs.leftW > 0) setLeftW(prefs.leftW);
+  if (Number.isInteger(prefs.codeH)) setCodeH(prefs.codeH);
   selectKind(KINDS[prefs.kind] ? prefs.kind : 'bar');
 }
 async function loadVega() {
@@ -756,14 +762,23 @@ window.addEventListener('drop', async e => {
   openImport(text.replace(/^﻿/, ''), f.name + ' を取り込む', false);
 });
 
-// ---- 入力欄とグラフの境界をドラッグして、幅を変える
-(function () {
-  const sp = $('splitter'), left = $('left'); let drag = false;
-  sp.addEventListener('pointerdown', e => { drag = true; sp.classList.add('drag'); sp.setPointerCapture(e.pointerId); });
-  sp.addEventListener('pointermove', e => { if (drag) left.style.width = Math.max(300, Math.min(e.clientX, window.innerWidth - 360)) + 'px'; });
-  sp.addEventListener('pointerup', () => { drag = false; sp.classList.remove('drag'); });
-  sp.addEventListener('dblclick', () => { left.style.width = ''; });
-})();
+// ---- 入力欄とグラフの境界・グラフとコード欄の境界をドラッグして、幅・高さを変える（値は覚える）
+function setupSplitter(sp, move, save, reset) {
+  const end = () => { if (!sp.classList.contains('drag')) return; sp.classList.remove('drag'); document.body.style.userSelect = ''; save(); };
+  sp.addEventListener('pointerdown', e => { try { sp.setPointerCapture(e.pointerId); } catch (x) { } sp.classList.add('drag'); document.body.style.userSelect = 'none'; });
+  sp.addEventListener('pointermove', e => { if (sp.classList.contains('drag')) move(e); });
+  sp.addEventListener('pointerup', end); sp.addEventListener('pointercancel', end);
+  sp.addEventListener('dblclick', reset);
+}
+const savePref = o => { try { api().set_prefs(o); } catch (x) { } };
+const left = $('left'), main = $('main'), code = $('code'), right = $('right'), bar = document.querySelector('.codebar');
+const setLeftW = w => { const max = Math.max(320, main.clientWidth - 360); left.style.width = Math.min(Math.max(w, 300), max) + 'px'; };
+const setCodeH = h => { const max = Math.max(80, right.clientHeight - bar.offsetHeight - 140); code.style.height = Math.min(Math.max(h, 50), max) + 'px'; };
+setupSplitter($('splitter'), e => setLeftW(e.clientX - main.getBoundingClientRect().left),
+  () => savePref({ leftW: Math.round(left.getBoundingClientRect().width) }), () => { left.style.width = ''; savePref({ leftW: 0 }); });
+setupSplitter($('vsplit'), e => setCodeH(right.getBoundingClientRect().bottom - e.clientY - bar.offsetHeight),
+  () => savePref({ codeH: Math.round(code.getBoundingClientRect().height) }), () => { setCodeH(200); savePref({ codeH: 200 }); });
+window.addEventListener('resize', () => { if (code.style.height) setCodeH(code.getBoundingClientRect().height); });
 window.addEventListener('resize', () => { if (lastSpec && view) refresh(); });
 
 // ---- このアプリについて

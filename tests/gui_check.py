@@ -121,6 +121,13 @@ def drive():
     js("var o = document.getElementById('opt_width'); o.value = '900'; o.dispatchEvent(new Event('input')); null"); time.sleep(1)
     check("幅の設定が、コードに反映される", js("JSON.parse(document.getElementById('code').value).width"), 900)
     js("var o = document.getElementById('opt_width'); o.value = ''; o.dispatchEvent(new Event('input')); null"); time.sleep(.6)
+    # コード欄との境界をドラッグして高さを変える
+    h0 = js("Math.round(document.getElementById('code').getBoundingClientRect().height)")
+    js("(() => { const sp = document.getElementById('vsplit'), y = sp.getBoundingClientRect().top; sp.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, pointerId: 1})); sp.dispatchEvent(new PointerEvent('pointermove', {bubbles: true, pointerId: 1, clientY: y - 100})); sp.dispatchEvent(new PointerEvent('pointerup', {bubbles: true, pointerId: 1})); })(); null"); time.sleep(.4)
+    h1 = js("Math.round(document.getElementById('code').getBoundingClientRect().height)")
+    check("境界のドラッグで、コード欄が高くなる", h1 > h0 + 50, True)
+    js("document.getElementById('vsplit').dispatchEvent(new MouseEvent('dblclick', {bubbles: true})); null"); time.sleep(.3)
+    check("ダブルクリックで、元の高さ（200）に戻る", js("Math.round(document.getElementById('code').getBoundingClientRect().height)"), 200)
     # 入力の保存・読み込み（Python 側と同じ形で往復）
     js("window.__d = {format: 'HandyChart-input', version: 1, kind: 'bar', text: cur().txt, hasHeader: cur().hasHeader, opts: cur().opts}; null")
     check("入力のデータを、Python 側が読める", app.parse_project(json.dumps(json.loads(js("JSON.stringify(window.__d)"))))[1], '')
