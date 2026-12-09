@@ -119,6 +119,12 @@ KINDS = {
     "errorbar": {"label": "誤差棒", "roles": [("c", "項目", 1, "cat"), ("v", "値", 1, "num"), ("e", "誤差（±）", 0, "num")]},
     "dumbbell": {"label": "ダンベル", "roles": [("c", "項目", 1, "cat"), ("a", "前", 1, "num"), ("b", "後", 1, "num")]},
     "polar": {"label": "極座標（鶏頭図）", "roles": [("c", "項目", 1, "cat"), ("v", "値", 1, "num")]},
+    "funnel": {"label": "ファネル", "roles": [("c", "段階", 1, "cat"), ("v", "人数", 1, "num")]},
+    "gantt": {"label": "ガント", "roles": [("c", "タスク", 1, "cat"), ("a", "開始", 1, "any"), ("b", "終了", 1, "any"), ("s", "担当（色分け）", 0, "cat")]},
+    "parallel": {"label": "平行座標", "wide": True, "heads": ["名前（1 列目）", "軸 "], "roles": [("c", "名前", 1, "cat"), ("v", "値", 1, "num"), ("s", "軸", 1, "cat")]},
+    "bump": {"label": "バンプチャート", "wide": True, "heads": ["項目（1 列目）", "期間 "], "roles": [("c", "項目", 1, "cat"), ("v", "値", 1, "num"), ("s", "期間", 1, "cat")]},
+    "calendar": {"label": "カレンダー", "roles": [("d", "日付", 1, "any"), ("v", "値", 0, "num")]},
+    "radar": {"label": "レーダー", "wide": True, "heads": ["名前（1 列目）", "軸 "], "roles": [("c", "名前", 1, "cat"), ("v", "値", 1, "num"), ("s", "軸", 1, "cat")]},
 }
 
 SCHEMES = ["tableau10", "category10", "set2", "pastel1", "dark2", "blues", "greens", "oranges", "reds", "viridis", "plasma", "turbo"]
@@ -132,6 +138,12 @@ DEFAULT_OPTS = {
     "errorbar": {"mark": "bar"},
     "dumbbell": {},
     "polar": {},
+    "funnel": {},
+    "gantt": {},
+    "parallel": {},
+    "bump": {},
+    "calendar": {"agg": "sum", "yearrows": True},
+    "radar": {"points": True},
     "combo": {"stack": "group", "dual": False, "marks": []},
     "scatter": {"trend": "none"},
     "pie": {"donut": False, "labels": True},
@@ -139,6 +151,9 @@ DEFAULT_OPTS = {
     "boxplot": {"points": False},
     "heatmap": {"labels": False},
 }
+
+
+KEEP_SERIES_KINDS = ("combo", "parallel", "bump", "radar")        # 系列が 1 つでも、系列の名前を残す図
 
 
 def _opt(opts, kind, key):
@@ -210,7 +225,7 @@ def build(kind, names, rows, opts=None):
             names, rows, warns = _matrix(names, rows)
             opts = dict(opts, _matrix=True)
         else:
-            names, rows, warns, snames = _widen(names, rows, keep_series=(kind == "combo"))
+            names, rows, warns, snames = _widen(names, rows, keep_series=(kind in KEEP_SERIES_KINDS))
             opts = dict(opts, _series=snames)
         if not rows and warns:
             return {"spec": None, "warnings": warns, "error": "数値の読み取れる値がありません"}
@@ -279,14 +294,65 @@ def _finish(kind, spec, opts):
         spec["title"] = t
     # 大きさは、画面いっぱい（container）にせず、数で決める。container のままだと、Markdown のエディターなど、
     # 高さが内容で決まる場所に貼ったときに、図が縦へ延々と伸びる（高さが高さを呼ぶ）
-    spec["width"] = _size(opts.get("width"), DEFAULT_WIDTH)
-    spec["height"] = _size(opts.get("height"), DEFAULT_HEIGHT)
+    W, H = _size(opts.get("width"), DEFAULT_WIDTH), _size(opts.get("height"), DEFAULT_HEIGHT)
     spec["autosize"] = {"type": "fit", "contains": "padding"}
-    return _apply_ref(kind, spec, opts)
+    if "facet" in spec and "spec" in spec:            # 段に分けた図は、幅・高さを、1 枚ごとの図に付ける
+        spec["spec"]["width"] = W
+        spec["spec"]["height"] = int(spec.pop("_panel_height", H))
+        return spec
+    spec["width"], spec["height"] = W, H
+    spec = _apply_ref(kind, spec, opts)
+    if opts.get("facet") and kind in FACET_KINDS:
+        spec = _wrap_facet(spec, opts)
+    return spec
+
+
+FACET_KINDS = ("bar", "line", "area", "scatter")
+
+
+def _uses_series(node):
+    if isinstance(node, dict):
+        if node.get("field") == "s":
+            return True
+        return any(_uses_series(v) for v in node.values())
+    if isinstance(node, list):
+        return any(_uses_series(v) for v in node)
+    return False
+
+
+def _hide_legend(node):
+    if isinstance(node, dict):
+        c = node.get("color")
+        if isinstance(c, dict) and c.get("field") == "s":
+            c["legend"] = None
+        for v in node.values():
+            _hide_legend(v)
+    elif isinstance(node, list):
+        for v in node:
+            _hide_legend(v)
+
+
+def _wrap_facet(spec, opts):
+    """系列（色分け）ごとに、小さな図へ分ける。データと変換は外へ出し、見出しに系列の名前を出す。"""
+    if not _uses_series(spec.get("encoding") or spec.get("layer")):
+        return spec                      # 系列が無ければ、分けない
+    names = opts.get("_series") or []
+    cols = max(1, min(3, len(names) or 3))
+    inner = {k: v for k, v in spec.items() if k not in ("$schema", "data", "transform", "title", "autosize", "width", "height")}
+    _hide_legend(inner)
+    inner["width"] = max(120, spec["width"] // cols - 60)
+    inner["height"] = max(100, int(spec["height"] * 0.55))
+    out = {"$schema": spec["$schema"], "data": spec["data"], "autosize": spec["autosize"],
+           "facet": {"field": "s", "type": "nominal", "columns": cols, "title": None}, "spec": inner}
+    if "transform" in spec:
+        out["transform"] = spec["transform"]
+    if "title" in spec:
+        out["title"] = spec["title"]
+    return out
 
 
 URL_RE = re.compile(r"^https?://[^\s]+$", re.I)
-NO_URL_KINDS = ("waterfall",)         # 累計を先に計算する図は、URL のデータのままでは描けない
+NO_URL_KINDS = ("waterfall", "funnel", "radar")         # 累計を先に計算する図は、URL のデータのままでは描けない
 AGG_KINDS = ("bar", "line", "area", "combo", "pie", "polar", "heatmap")      # 集計（合計・平均など）できる図
 AGG_OPS = {"sum": "合計", "mean": "平均", "median": "中央値", "min": "最小", "max": "最大", "count": "件数"}
 # 日付のまとめ方: (ラベルの式, 並べ替え用の数の式)。日付は UTC で数える（日付だけの文字は UTC として読まれ、地域によって日がずれないように）
@@ -790,7 +856,151 @@ def _combo(data, types, titles, used, opts, scheme):
     return spec
 
 
-_BUILDERS = {"candle": _candle, "waterfall": _waterfall, "errorbar": _errorbar, "dumbbell": _dumbbell, "polar": _polar,
+def _num_text(v):
+    return ("{:,}".format(int(v)) if float(v).is_integer() else "{:,.2f}".format(v).rstrip("0").rstrip("."))
+
+
+def _funnel(data, types, titles, used, opts, scheme):
+    first = data[0]["v"] or 1
+    vals = []
+    for i, d in enumerate(data):
+        vals.append({"c": d["c"], "v": d["v"], "lo": -d["v"] / 2, "hi": d["v"] / 2, "i": i, "zero": 0,
+                     "label": "%s（%s%%）" % (_num_text(d["v"]), _num_text(round(d["v"] / first * 100, 1)))})
+    y = {"field": "c", "type": "ordinal", "title": None, "sort": {"field": "i", "op": "min"}, "axis": {"labelLimit": 160}}
+    top = max(d["v"] for d in data) or 1
+    bars = {"mark": {"type": "bar", "tooltip": True}, "encoding": {"y": y, "x": {"field": "lo", "type": "quantitative", "axis": None, "scale": {"domain": [-top / 2, top * 0.9]}}, "x2": {"field": "hi"},
+                                                                    "color": _color("c", "nominal", titles["c"], scheme, legend=False)}}
+    text = {"mark": {"type": "text", "fontSize": 12, "align": "left", "dx": 6, "color": "#333"},
+            "encoding": {"y": y, "x": {"field": "hi", "type": "quantitative"}, "text": {"field": "label", "type": "nominal"}}}
+    return {"data": {"values": vals}, "layer": [bars, text]}
+
+
+def _gantt(data, types, titles, used, opts, scheme):
+    xt = "temporal" if types.get("a") == "temporal" else "quantitative"
+    if xt == "temporal" and types.get("b") != "temporal":
+        raise ValueError("開始が日付なら、終了にも日付を入れてください")
+    x = {"field": "a", "type": xt, "title": None}
+    enc = {"y": {"field": "c", "type": "nominal", "title": None, "sort": None, "axis": {"labelLimit": 200}},
+           "x": x, "x2": {"field": "b"},
+           "tooltip": [{"field": "c", "type": "nominal", "title": titles["c"]}, {"field": "a", "type": xt, "title": titles["a"]}, {"field": "b", "type": xt, "title": titles["b"]}]}
+    if "s" in used:
+        enc["color"] = _color("s", "nominal", titles["s"], scheme)
+    return {"mark": {"type": "bar", "cornerRadius": 3, "height": {"band": 0.6}}, "encoding": enc}
+
+
+def _parallel(data, types, titles, used, opts, scheme):
+    series = [n for _j, n in (opts.get("_series") or [])]
+    xs = {"field": "s", "type": "ordinal", "title": None, "sort": series or None, "axis": {"labelAngle": 0, "labelLimit": 120, "orient": "top"}}
+    names = []
+    for d in data:
+        if d["c"] not in names:
+            names.append(d["c"])
+    colored = len(names) <= 12
+    line_enc = {"x": xs, "y": {"field": "n", "type": "quantitative", "axis": None}, "detail": {"field": "c", "type": "nominal"},
+                "tooltip": [{"field": "c", "type": "nominal", "title": titles["c"]}, {"field": "s", "type": "nominal", "title": "軸"}, {"field": "v", "type": "quantitative", "title": titles["v"]}]}
+    if colored:
+        line_enc["color"] = _color("c", "nominal", titles["c"], scheme)
+    lines = {"mark": {"type": "line", "opacity": 0.75, "strokeWidth": 2, "point": True}, "encoding": line_enc}
+    rule = {"mark": {"type": "rule", "color": "#888"}, "encoding": {"x": xs}}
+    ends = lambda op, y, dy: {"transform": [{"aggregate": [{"op": op, "field": "v", "as": "e"}], "groupby": ["s"]}],
+                              "mark": {"type": "text", "fontSize": 10, "color": "#666", "dy": dy},
+                              "encoding": {"x": xs, "y": {"datum": y, "type": "quantitative"}, "text": {"field": "e", "type": "quantitative", "format": ",.4~g"}}}
+    return {"transform": [{"joinaggregate": [{"op": "min", "field": "v", "as": "mn"}, {"op": "max", "field": "v", "as": "mx"}], "groupby": ["s"]},
+                          {"calculate": "datum.mx == datum.mn ? 0.5 : (datum.v - datum.mn) / (datum.mx - datum.mn)", "as": "n"}],
+            "layer": [rule, lines, ends("max", 1, -8), ends("min", 0, 10)]}
+
+
+def _bump(data, types, titles, used, opts, scheme):
+    periods = [n for _j, n in (opts.get("_series") or [])]
+    x = {"field": "s", "type": "ordinal", "title": None, "sort": periods or None, "axis": {"labelAngle": 0}}
+    y = {"field": "r", "type": "quantitative", "title": "順位", "scale": {"reverse": True, "domainMin": 1, "nice": False, "padding": 12}, "axis": {"tickMinStep": 1, "format": "d"}}
+    color = _color("c", "nominal", titles["c"], scheme)
+    base = {"x": x, "y": y, "color": color}
+    return {"transform": [{"window": [{"op": "rank", "as": "r"}], "sort": [{"field": "v", "order": "descending"}], "groupby": ["s"]}],
+            "layer": [{"mark": {"type": "line", "strokeWidth": 3, "opacity": 0.85}, "encoding": dict(base, detail={"field": "c", "type": "nominal"})},
+                      {"mark": {"type": "circle", "size": 380, "opacity": 1, "tooltip": True}, "encoding": dict(base, tooltip=[{"field": "c", "type": "nominal", "title": titles["c"]}, {"field": "s", "type": "nominal", "title": "期間"}, {"field": "v", "type": "quantitative", "title": titles["v"]}, {"field": "r", "type": "quantitative", "title": "順位"}])},
+                      {"mark": {"type": "text", "color": "white", "fontSize": 11, "fontWeight": "bold"}, "encoding": {"x": x, "y": y, "text": {"field": "r", "type": "quantitative"}}}]}
+
+
+DAY_LABEL = "['日', '月', '火', '水', '木', '金', '土'][utcday(datum.value)]"
+
+
+def _calendar(data, types, titles, used, opts, scheme):
+    if types.get("d") != "temporal":
+        raise ValueError("日付の列に、日付（2026-01-31 など）を入れてください")
+    agg = _opt(opts, "calendar", "agg")
+    agg = agg if agg in ("sum", "mean", "max", "min", "count") else "sum"
+    if "v" not in used:
+        agg = "count"
+    years = sorted({str(d["d"])[:4] for d in data if "d" in d}) if data else []
+    split = bool(_opt(opts, "calendar", "yearrows")) and (len(years) > 1 or not data)
+    color = {"aggregate": agg, "type": "quantitative", "title": titles["v"] if agg != "count" else "件数", "scale": {"scheme": scheme or "greens"}}
+    if agg != "count":
+        color["field"] = "v"
+    week = "utcweek" if split else "utcyearweek"
+    enc = {"x": {"field": "d", "timeUnit": week, "type": "ordinal", "title": None, "axis": {"labelAngle": 0, "format": "%m月", "labelOverlap": True, "grid": False}},
+           "y": {"field": "d", "timeUnit": "utcday", "type": "ordinal", "title": None, "axis": {"labelExpr": DAY_LABEL, "grid": False}},
+           "color": color, "tooltip": [{"field": "d", "timeUnit": "utcyearmonthdate", "type": "temporal", "title": titles["d"]}] + ([{"field": "v", "aggregate": agg, "type": "quantitative", "title": titles["v"]}] if agg != "count" else [{"aggregate": "count", "type": "quantitative", "title": "件数"}])}
+    inner = {"mark": {"type": "rect", "stroke": "white", "strokeWidth": 1}, "encoding": enc}
+    if not split:
+        return inner
+    inner["height"] = 110
+    return {"facet": {"row": {"field": "d", "timeUnit": "utcyear", "type": "ordinal", "title": None, "header": {"labelAngle": 0, "labelAlign": "left"}}}, "spec": inner,
+            "_panel_height": 110, "resolve": {"scale": {"x": "shared"}}}
+
+
+def _radar(data, types, titles, used, opts, scheme):
+    axes = [n for _j, n in (opts.get("_series") or [])]
+    n = len(axes)
+    if n < 3:
+        raise ValueError("レーダーは、軸（2 列目から）が 3 つ以上必要です")
+    top = max(d["v"] for d in data) or 1
+    import math
+    pos = lambda r, k: (r * math.sin(2 * math.pi * k / n), r * math.cos(2 * math.pi * k / n))
+    W, H = _size(opts.get("width"), DEFAULT_WIDTH), _size(opts.get("height"), DEFAULT_HEIGHT)
+    R = W / H
+    xs = {"type": "quantitative", "axis": None, "scale": {"domain": [-1.45 * R, 1.45 * R]}}
+    ys = {"type": "quantitative", "axis": None, "scale": {"domain": [-1.45, 1.45]}}
+    grid = []
+    for lv in (0.25, 0.5, 0.75, 1.0):
+        for k in range(n + 1):
+            x, y = pos(lv, k % n)
+            grid.append({"g": "%g" % lv, "k": k, "x": x, "y": y})
+    spokes = []
+    for k in range(n):
+        spokes += [{"k": k, "p": 0, "x": 0, "y": 0}, {"k": k, "p": 1, "x": pos(1, k)[0], "y": pos(1, k)[1]}]
+    labels = [{"label": axes[k], "x": pos(1.18, k)[0], "y": pos(1.18, k)[1]} for k in range(n)]
+    rings = [{"k": k, "g": "%g" % lv, "x": pos(lv, k)[0], "y": pos(lv, k)[1], "t": _num_text(top * lv)} for lv in (0.5, 1.0) for k in [0]]
+    pts = []
+    order = {name: k for k, name in enumerate(axes)}
+    for d in data:
+        k = order.get(d["s"])
+        if k is None:
+            continue
+        x, y = pos(d["v"] / top, k)
+        pts.append({"c": d["c"], "s": d["s"], "v": d["v"], "k": k, "x": x, "y": y})
+    polys = []
+    names = []
+    for q in pts:
+        if q["c"] not in names:
+            names.append(q["c"])
+    for nm in names:
+        mine = sorted([q for q in pts if q["c"] == nm], key=lambda q: q["k"])
+        polys += mine + ([dict(mine[0], k=n)] if mine else [])
+    color = _color("c", "nominal", titles["c"], scheme)
+    layers = [
+        {"data": {"values": grid}, "mark": {"type": "line", "color": "#d0d0d0", "strokeWidth": 1}, "encoding": {"x": dict(xs, field="x"), "y": dict(ys, field="y"), "detail": {"field": "g", "type": "nominal"}, "order": {"field": "k", "type": "quantitative"}}},
+        {"data": {"values": spokes}, "mark": {"type": "line", "color": "#d0d0d0", "strokeWidth": 1}, "encoding": {"x": dict(xs, field="x"), "y": dict(ys, field="y"), "detail": {"field": "k", "type": "nominal"}, "order": {"field": "p", "type": "quantitative"}}},
+        {"data": {"values": labels}, "mark": {"type": "text", "fontSize": 12}, "encoding": {"x": dict(xs, field="x"), "y": dict(ys, field="y"), "text": {"field": "label", "type": "nominal"}}},
+        {"data": {"values": rings}, "mark": {"type": "text", "fontSize": 9, "color": "#888", "dx": 14, "dy": -4}, "encoding": {"x": dict(xs, field="x"), "y": dict(ys, field="y"), "text": {"field": "t", "type": "nominal"}}},
+        {"data": {"values": polys}, "mark": {"type": "line", "strokeWidth": 2.5, "opacity": 0.9}, "encoding": {"x": dict(xs, field="x"), "y": dict(ys, field="y"), "color": color, "detail": {"field": "c", "type": "nominal"}, "order": {"field": "k", "type": "quantitative"}}}]
+    if _opt(opts, "radar", "points"):
+        layers.append({"data": {"values": pts}, "mark": {"type": "point", "filled": True, "size": 60, "tooltip": True}, "encoding": {"x": dict(xs, field="x"), "y": dict(ys, field="y"), "color": color,
+                       "tooltip": [{"field": "c", "type": "nominal", "title": titles["c"]}, {"field": "s", "type": "nominal", "title": "軸"}, {"field": "v", "type": "quantitative", "title": titles["v"]}]}})
+    return {"layer": layers, "config": {"view": {"stroke": None}}}
+
+
+_BUILDERS = {"candle": _candle, "waterfall": _waterfall, "errorbar": _errorbar, "dumbbell": _dumbbell, "polar": _polar, "funnel": _funnel, "gantt": _gantt, "parallel": _parallel, "bump": _bump, "calendar": _calendar, "radar": _radar,
              "bar": _bar, "combo": _combo, "line": _line, "area": _area, "scatter": _scatter, "pie": _pie,
              "histogram": _histogram, "boxplot": _boxplot, "heatmap": _heatmap}
 
@@ -805,6 +1015,12 @@ SAMPLES = {
     "waterfall": (["項目", "増減", "合計"], [["期首", "100", "合計"], ["売上増", "40", ""], ["仕入増", "-25", ""], ["経費増", "-15", ""], ["その他", "10", ""], ["期末", "", "合計"]]),
     "errorbar": (["条件", "平均", "誤差"], [["A", "52", "6"], ["B", "61", "4"], ["C", "48", "8"], ["D", "70", "5"]]),
     "dumbbell": (["部署", "昨年", "今年"], [["営業", "62", "75"], ["開発", "70", "68"], ["総務", "55", "63"], ["製造", "48", "72"]]),
+    "funnel": (["段階", "人数"], [["訪問", "10000"], ["会員登録", "4200"], ["カートに追加", "2100"], ["購入", "800"], ["リピート", "320"]]),
+    "gantt": (["タスク", "開始", "終了", "担当"], [["要件定義", "2026-04-01", "2026-04-14", "企画"], ["設計", "2026-04-10", "2026-05-08", "開発"], ["実装", "2026-05-01", "2026-06-12", "開発"], ["テスト", "2026-06-08", "2026-06-26", "品質"], ["リリース", "2026-06-24", "2026-07-03", "企画"]]),
+    "parallel": (["名前", "価格", "性能", "軽さ", "電池", "デザイン"], [["A 機", "80", "70", "60", "90", "50"], ["B 機", "120", "95", "40", "60", "80"], ["C 機", "60", "50", "85", "75", "65"], ["D 機", "100", "85", "70", "50", "95"]]),
+    "bump": (["チーム", "第 1 節", "第 2 節", "第 3 節", "第 4 節", "第 5 節"], [["赤", "30", "25", "35", "20", "40"], ["青", "28", "30", "22", "32", "30"], ["緑", "20", "33", "30", "35", "28"], ["黄", "15", "18", "26", "22", "35"]]),
+    "calendar": (["日付", "件数"], [["2026-01-%02d" % d, str((d * 7) % 5 + 1)] for d in range(1, 29)] + [["2026-02-%02d" % d, str((d * 3) % 6)] for d in range(1, 29)]),
+    "radar": (["名前", "攻撃", "守備", "速さ", "技術", "体力"], [["選手 A", "80", "60", "90", "70", "75"], ["選手 B", "65", "85", "55", "80", "90"]]),
     "polar": (["月", "雨量"], [["1月", "40"], ["2月", "35"], ["3月", "60"], ["4月", "90"], ["5月", "120"], ["6月", "180"], ["7月", "150"], ["8月", "130"], ["9月", "170"], ["10月", "100"], ["11月", "60"], ["12月", "45"]]),
     "scatter": (["身長", "体重", "区分"], [["150", "48", "A"], ["158", "52", "A"], ["163", "58", "B"], ["170", "66", "B"], ["175", "72", "B"], ["180", "78", "A"], ["155", "50", "A"], ["168", "63", "B"]]),
     "pie": (["部門", "人数"], [["営業", "12"], ["開発", "20"], ["総務", "5"], ["製造", "18"]]),

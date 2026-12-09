@@ -180,6 +180,12 @@ const OPT_DEFS = {
   histogram: [{ k: 'bins', label: '階級の最大数', type: 'number' }],
   boxplot: [{ k: 'points', label: '個々の点も重ねる', type: 'check' }],
   heatmap: [{ k: 'labels', label: '値を表示', type: 'check' }],
+  funnel: [],
+  gantt: [],
+  parallel: [],
+  bump: [],
+  calendar: [{ k: 'agg', label: '日ごとの集計', type: 'select', choices: [['sum', '合計'], ['mean', '平均'], ['max', '最大'], ['min', '最小'], ['count', '件数']] }, { k: 'yearrows', label: '年ごとに段を分ける', type: 'check' }],
+  radar: [{ k: 'points', label: '点を表示', type: 'check' }],
   candle: [],
   waterfall: [{ k: 'labels', label: '増減の値を表示', type: 'check' }],
   errorbar: [{ k: 'mark', label: '値の表し方', type: 'select', choices: [['bar', '棒'], ['point', '点']] }],
@@ -188,6 +194,12 @@ const OPT_DEFS = {
 };
 const HINTS = {
   bar: '項目ごとの値を、棒で比べます。系列の列（2 列目から、何列でも）があると、色分けして積み上げ（または並べ）ます。Handy Diagram の XY チャートと同じ表です。',
+  funnel: '段階ごとの人数を、上から順に、先細りの帯で見ます。右に、人数と、最初の段階に対する割合を出します。',
+  gantt: 'タスクごとの開始〜終了を、横の棒で見ます。開始・終了は日付（または数）です。担当の列があれば、色分けします。',
+  parallel: '名前（1 列目）ごとに、軸（2 列目から）の値を線で結んで見ます。軸ごとに、最小〜最大が同じ高さになるよう揃えて表示します。',
+  bump: '項目ごとの順位が、期間（2 列目から）ごとにどう入れ替わるかを見ます。値の大きいほうが、上位です。',
+  calendar: '日付ごとの値を、週×曜日のマスの色で見ます。同じ日が複数行あれば、集計（合計など）します。複数の年にまたがるときは、年ごとに段を分けます。',
+  radar: '名前（1 列目）ごとに、軸（2 列目から）の値を、くもの巣状のグラフで比べます。全体の最大値を外周にします。',
   candle: '株価などの、始値・高値・安値・終値を、ローソク足で見ます。上昇（終値が始値以上）は赤、下降は青です。日付は、1 行に 1 日です。',
   waterfall: '増減を、累計でつないだ棒で見ます。「合計」の列に印を書いた行は、0 からの棒（増減が空なら、そこまでの累計）になります。',
   errorbar: '平均などの値に、誤差（±）の範囲を重ねます。誤差の列を空にすると、棒（点）だけになります。',
@@ -626,7 +638,8 @@ function renderOpts() {
   const srcDefs = cur().source && KINDS[kind].agg_ok ? [{ k: 'agg', label: '集計（値）', type: 'select', choices: [['', 'しない'], ['sum', '合計'], ['mean', '平均'], ['median', '中央値'], ['min', '最小'], ['max', '最大'], ['count', '件数']] }, { k: 'timeunit', label: '日付のまとめ方', type: 'select', choices: [['', 'しない'], ['year', '年'], ['yearmonth', '年月'], ['month', '月（1〜12 月）'], ['day', '曜日'], ['hours', '時']] }] : [];
   if (cur().source && kind === 'scatter') srcDefs.push({ k: 'bin', label: '色（数値）を階級に分ける（階級数）', type: 'num' });
   if (cur().source && kind === 'bar') srcDefs.push({ k: 'bin', label: '横軸の数値を階級に分ける（階級数）', type: 'num' });
-  const defs = srcDefs.concat(OPT_DEFS[kind]).concat(refDefs).concat([{ k: 'title', label: '表題', type: 'text' }, { k: 'width', label: '幅（px）', type: 'size' }, { k: 'height', label: '高さ（px）', type: 'size' }]), o = cur().opts, box = $('opts');
+  const facetDefs = ['bar', 'line', 'area', 'scatter'].includes(kind) ? [{ k: 'facet', label: '系列（色分け）ごとに小さな図に分ける', type: 'check' }] : [];
+  const defs = srcDefs.concat(OPT_DEFS[kind]).concat(facetDefs).concat(refDefs).concat([{ k: 'title', label: '表題', type: 'text' }, { k: 'width', label: '幅（px）', type: 'size' }, { k: 'height', label: '高さ（px）', type: 'size' }]), o = cur().opts, box = $('opts');
   box.innerHTML = '';
   for (const d of defs) {
     const l = document.createElement('label'); l.className = 'row' + (d.type === 'check' ? ' chk' : '');

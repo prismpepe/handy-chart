@@ -57,7 +57,7 @@ def drive():
     time.sleep(4)
     check("起動すると、棒グラフのサンプルが描かれる", drawn(), True)
     check("見出し（月・東京・大阪）が、軸の題と、系列の名前（凡例）に出る", [t in js("document.getElementById('chart').textContent") for t in ('月', '系列', '東京', '大阪')], [True] * 4)
-    for k in ('bar', 'combo', 'line', 'area', 'scatter', 'pie', 'histogram', 'boxplot', 'heatmap', 'candle', 'waterfall', 'errorbar', 'dumbbell', 'polar'):
+    for k in ('bar', 'combo', 'line', 'area', 'scatter', 'pie', 'histogram', 'boxplot', 'heatmap', 'candle', 'waterfall', 'errorbar', 'dumbbell', 'polar', 'funnel', 'gantt', 'parallel', 'bump', 'calendar', 'radar'):
         tab(k); time.sleep(.6)
         ok = drawn()
         err = js("document.getElementById('perr').textContent")
@@ -184,6 +184,14 @@ def drive():
     js("var o = document.getElementById('opt_trend'); o.value = 'linear'; o.dispatchEvent(new Event('change')); null"); time.sleep(1.2)
     check("散布図に、近似線（直線）を重ねられる", [js("JSON.parse(document.getElementById('code').value).layer[1].transform[0].method"), drawn()], ['linear', True])
     js("var o = document.getElementById('opt_trend'); o.value = 'none'; o.dispatchEvent(new Event('change')); null"); time.sleep(.5)
+    # 小分割（系列ごとに小さな図）と、年ごとに段を分けるカレンダー
+    tab('bar'); time.sleep(.5)
+    js("var o = document.getElementById('opt_facet'); o.checked = true; o.dispatchEvent(new Event('change')); null"); time.sleep(1.5)
+    check("棒グラフの小分割: 系列ごとに分かれ、エラーなく描かれる", [js("'facet' in JSON.parse(document.getElementById('code').value)"), js("document.getElementById('perr').textContent"), drawn()], [True, '', True])
+    js("var o = document.getElementById('opt_facet'); o.checked = false; o.dispatchEvent(new Event('change')); null"); time.sleep(.6)
+    tab('calendar'); time.sleep(.5)
+    js("setText(%s); refresh(); null" % json.dumps("日付"+chr(9)+"件数"+chr(10)+"2025-03-01"+chr(9)+"2"+chr(10)+"2026-01-05"+chr(9)+"3")); time.sleep(1.5)
+    check("カレンダー: 複数年は年ごとに段が分かれ、エラーなく描かれる", [js("'facet' in JSON.parse(document.getElementById('code').value)"), js("document.getElementById('perr').textContent"), drawn()], [True, '', True])
     tab('waterfall'); time.sleep(.8)
     check("ウォーターフォール: 期首から期末まで、累計でつながる（6 本の棒）", [js("JSON.parse(document.getElementById('code').value).data.values.map(d => d.end).join(',')"), drawn()], ['100,140,115,100,110,110', True])
     tab('pie'); time.sleep(.5)

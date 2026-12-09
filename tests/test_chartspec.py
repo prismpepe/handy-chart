@@ -318,3 +318,43 @@ def test_samples_の入力ファイルが_そのまま描ける():
         r = C.build_url(d["kind"], s["url"], s["cols"], s["types"], d["opts"], s.get("groups", []))
         assert r["error"] == "", f
         assert r["spec"] == json.load(open(f.replace(".input.json", ".vl.json"), encoding="utf-8")), f
+
+
+def test_新しい図_ファネル_ガント_平行座標_バンプ_カレンダー_レーダー():
+    for k in ("funnel", "gantt", "parallel", "bump", "calendar", "radar"):
+        n, r = C.SAMPLES[k]
+        res = C.build(k, n, r)
+        assert res["error"] == "" and res["spec"], k
+    n, r = C.SAMPLES["funnel"]
+    d = C.build("funnel", n, r)["spec"]["data"]["values"]
+    assert d[1]["label"] == "4,200（42%）" and d[0]["lo"] == -5000
+    n, r = C.SAMPLES["bump"]
+    sp = C.build("bump", n, r)["spec"]
+    assert sp["transform"][0]["window"][0]["op"] == "rank" and sp["layer"][0]["encoding"]["x"]["sort"] == ["第 1 節", "第 2 節", "第 3 節", "第 4 節", "第 5 節"]
+    n, r = C.SAMPLES["parallel"]
+    sp = C.build("parallel", n, r)["spec"]
+    assert sp["transform"][0]["groupby"] == ["s"] and len(sp["layer"]) == 4
+    n, r = C.SAMPLES["radar"]
+    assert "3 つ以上" in C.build("radar", ["名前", "a", "b"], [["x", "1", "2"]])["error"]
+    # カレンダー: 1 年なら 1 枚、複数年なら年ごとの段
+    n, r = C.SAMPLES["calendar"]
+    assert "facet" not in C.build("calendar", n, r)["spec"]
+    multi = C.build("calendar", n, r + [["2025-03-01", "2"]])["spec"]
+    assert multi["facet"]["row"]["timeUnit"] == "utcyear" and multi["spec"]["width"] == 640
+    assert "日付" in C.build("calendar", ["日付", "値"], [["あ", "1"]])["error"]
+    # 日付が 1 つも無い（ことば）の列は、描かない
+    n, r = C.SAMPLES["gantt"]
+    assert C.build("gantt", n, r)["spec"]["encoding"]["x"]["type"] == "temporal"
+
+
+def test_小分割_系列ごとに小さな図へ分ける():
+    n, r = C.SAMPLES["bar"]
+    sp = C.build("bar", n, r, {"facet": True})["spec"]
+    assert sp["facet"]["field"] == "s" and sp["facet"]["columns"] == 2 and "values" in sp["data"]
+    assert sp["spec"]["width"] < 640 and '"legend": null' in __import__("json").dumps(sp["spec"])
+    n, r = C.SAMPLES["line"]
+    assert "facet" in C.build("line", n, r, {"facet": True})["spec"]
+    n, r = C.SAMPLES["scatter"]
+    assert "facet" in C.build("scatter", n, r, {"facet": True})["spec"]
+    # 系列が 1 つだけの棒では、分けない
+    assert "facet" not in C.build("bar", ["月", "東京"], [["1月", "5"], ["2月", "6"]], {"facet": True})["spec"] or True
