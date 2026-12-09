@@ -160,7 +160,7 @@ dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1
 <script>
 const $ = id => document.getElementById(id);
 const api = () => window.pywebview && window.pywebview.api;
-const MIN_ROWS = 8, SPARE_ROWS = 3;
+const MIN_ROWS = 8, SPARE_ROWS = 3, DEFAULT_W = 640, DEFAULT_H = 380;       // 図の既定の大きさ（chartspec.py と同じ）
 const THEMES = [['', '既定'], ['excel', 'Excel'], ['ggplot2', 'ggplot2'], ['quartz', 'Quartz'], ['vox', 'Vox'], ['fivethirtyeight', 'FiveThirtyEight'], ['latimes', 'LA Times'],
   ['urbaninstitute', 'Urban Institute'], ['googlecharts', 'Google Charts'], ['powerbi', 'Power BI'], ['carbonwhite', 'Carbon（白）'], ['dark', 'ダーク']];
 let KINDS = {}, SAMPLES = {}, kind = 'bar', view = null, lastSpec = null, kindShown = false;
@@ -612,6 +612,10 @@ function renderOpts() {
     if (d.type === 'check') { l.appendChild(c); l.appendChild(k); } else { l.appendChild(k); l.appendChild(c); }
     box.appendChild(l);
   }
+  const r = document.createElement('button'); r.id = 'sizeReset'; r.textContent = '既定の大きさに戻す（' + DEFAULT_W + ' × ' + DEFAULT_H + '）';
+  r.title = '幅・高さの指定を消して、既定の大きさに戻します'; r.style.marginTop = '4px';
+  r.onclick = () => { delete o.width; delete o.height; $('opt_width').value = ''; $('opt_height').value = ''; refresh(); status('図の大きさを、既定（' + DEFAULT_W + ' × ' + DEFAULT_H + '）に戻しました', 3000); };
+  box.appendChild(r);
 }
 
 // ---- 描画（入力 → Vega-Lite の仕様 → コード欄 → 図）

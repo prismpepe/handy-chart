@@ -120,7 +120,10 @@ def drive():
     check("自動の高さの入れ物に貼っても、高さが決まっていて伸びない", [h[0] == h[1], 300 < h[0] < 600], [True, True])
     js("var o = document.getElementById('opt_width'); o.value = '900'; o.dispatchEvent(new Event('input')); null"); time.sleep(1)
     check("幅の設定が、コードに反映される", js("JSON.parse(document.getElementById('code').value).width"), 900)
-    js("var o = document.getElementById('opt_width'); o.value = ''; o.dispatchEvent(new Event('input')); null"); time.sleep(.6)
+    js("var o = document.getElementById('opt_height'); o.value = '500'; o.dispatchEvent(new Event('input')); null"); time.sleep(.8)
+    check("幅・高さを変えられる", js("(() => { const c = JSON.parse(document.getElementById('code').value); return c.width + 'x' + c.height; })()"), '900x500')
+    js("document.getElementById('sizeReset').click(); null"); time.sleep(.8)
+    check("「既定の大きさに戻す」で、640 × 380 に戻り、入力欄も空になる", js("(() => { const c = JSON.parse(document.getElementById('code').value); return [c.width + 'x' + c.height, document.getElementById('opt_width').value + document.getElementById('opt_height').value].join('|'); })()"), '640x380|')
     # コード欄との境界をドラッグして高さを変える
     h0 = js("Math.round(document.getElementById('code').getBoundingClientRect().height)")
     js("(() => { const sp = document.getElementById('vsplit'), y = sp.getBoundingClientRect().top; sp.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, pointerId: 1})); sp.dispatchEvent(new PointerEvent('pointermove', {bubbles: true, pointerId: 1, clientY: y - 100})); sp.dispatchEvent(new PointerEvent('pointerup', {bubbles: true, pointerId: 1})); })(); null"); time.sleep(.4)
