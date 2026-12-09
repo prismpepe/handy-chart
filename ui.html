@@ -49,9 +49,11 @@ h2 { margin: 0; font-size: 21px; }
 .bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
 .bar button { white-space: nowrap; }
 label.row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
-label.row > span.k { width: 110px; flex: none; color: var(--muted); }
+label.row > span.k { width: 9em; flex: none; color: var(--muted); }
 label.row select, label.row input[type=text], label.row input[type=number] { flex: 1; min-width: 0; }
 label.row.chk { gap: 6px; }
+.checks { margin: 2px 0 6px; }
+.checks label.row { margin: 3px 0; }
 label.row.chk > span.k { width: auto; flex: 1 1 auto; }
 .pair { display: flex; gap: 12px; }
 .pair > label.row { flex: 1 1 0; min-width: 0; }
@@ -186,7 +188,7 @@ const store = {};             // 図の種類ごとの入力: {txt, hasHeader, o
 const undoStacks = {};        // 図の種類ごとの「元に戻す」「やり直す」（表の中身の文字を、そのまま積む）
 const OPT_DEFS = {
   bar: [{ k: 'orient', label: '向き', type: 'select', choices: [['v', '縦'], ['h', '横']] }, { k: 'stack', label: '系列があるとき', type: 'select', choices: [['zero', '積み上げ'], ['group', '横に並べる'], ['normalize', '100% 積み上げ']] },
-        { k: 'sort', label: '並び順', type: 'select', choices: [['none', '入力のまま'], ['desc', '値の大きい順'], ['asc', '値の小さい順']] }, { k: 'labels', label: '値を表示', type: 'check' }, { k: 'top', label: '上位の項目だけ（件数）', type: 'num' }],
+        { k: 'sort', label: '並び順', type: 'select', choices: [['none', '入力のまま'], ['desc', '値の大きい順'], ['asc', '値の小さい順']] }, { k: 'labels', label: '値を表示', type: 'check' }, { k: 'top', label: '上位の件数', tip: '上位の項目だけを出します（件数。0 または空欄なら、すべて）', type: 'num' }],
   combo: [{ k: 'stack', label: '棒が複数のとき', type: 'select', choices: [['group', '横に並べる'], ['zero', '積み上げ']] }, { k: 'dual', label: '線を右の軸にする', type: 'check' }],
   line: [{ k: 'points', label: '点を表示', type: 'check' }, { k: 'smooth', label: 'なめらかな線', type: 'check' }, { k: 'step', label: '階段状の線', type: 'check' }, { k: 'labels', label: '値を表示', type: 'check' }],
   area: [{ k: 'stack', label: '系列があるとき', type: 'select', choices: [['zero', '積み上げ'], ['normalize', '100% 積み上げ'], ['none', '重ねる']] }],
@@ -705,14 +707,15 @@ function renderOpts() {
   const REF_KINDS = ['bar', 'line', 'area', 'scatter', 'combo'];
   const refDefs = REF_KINDS.includes(kind) ? [{ k: 'refline', label: '基準線の値', type: 'num' }, { k: 'reflabel', label: '基準線の名前', type: 'text' }] : [];
   const srcDefs = cur().source && KINDS[kind].agg_ok ? [{ k: 'agg', label: '集計（値）', type: 'select', choices: [['', 'しない'], ['sum', '合計'], ['mean', '平均'], ['median', '中央値'], ['min', '最小'], ['max', '最大'], ['count', '件数']] }, { k: 'timeunit', label: '日付のまとめ方', type: 'select', choices: [['', 'しない'], ['year', '年'], ['yearmonth', '年月'], ['month', '月（1〜12 月）'], ['day', '曜日'], ['hours', '時']] }] : [];
-  if (cur().source && kind === 'scatter') srcDefs.push({ k: 'bin', label: '色（数値）を階級に分ける（階級数）', type: 'num' });
-  if (cur().source && kind === 'bar') srcDefs.push({ k: 'bin', label: '横軸の数値を階級に分ける（階級数）', type: 'num' });
+  if (cur().source && kind === 'scatter') srcDefs.push({ k: 'bin', label: '階級数（色）', tip: '色の数値を、階級に分けます（階級数）', type: 'num' });
+  if (cur().source && kind === 'bar') srcDefs.push({ k: 'bin', label: '階級数（横軸）', tip: '横軸の数値を、階級に分けます（階級数）', type: 'num' });
   const facetDefs = ['bar', 'line', 'area', 'scatter'].includes(kind) ? [{ k: 'facet', label: '系列（色分け）ごとに小さな図に分ける', type: 'check' }] : [];
   const defs = srcDefs.concat(OPT_DEFS[kind]).concat(facetDefs).concat(refDefs).concat([{ k: 'title', label: '表題', type: 'text' }, { k: 'fontsize', label: '軸の文字（px）', type: 'fs', pair: 1 }, { k: 'legendsize', label: '凡例の文字（px）', type: 'fs', pair: 1 }, { k: 'width', label: '幅（px）', type: 'size', pair: 2 }, { k: 'height', label: '高さ（px）', type: 'size', pair: 2 }]), o = cur().opts, box = $('opts');
   box.innerHTML = '';
   let pairBox = null, pairId = 0;
+  const checksBox = document.createElement('div'); checksBox.className = 'checks'; box.appendChild(checksBox);      // チェックは、1 か所（表の下の「1 行目は見出し」のすぐ下）に集める
   for (const d of defs) {
-    const l = document.createElement('label'); l.className = 'row' + (d.type === 'check' ? ' chk' : '');
+    const l = document.createElement('label'); if (d.tip) l.title = d.tip; l.className = 'row' + (d.type === 'check' ? ' chk' : '');
     const k = document.createElement('span'); k.className = 'k'; k.textContent = d.label;
     let c;
     if (d.type === 'select') { c = document.createElement('select'); d.choices.forEach(([v, t]) => { const op = document.createElement('option'); op.value = v; op.textContent = t; c.appendChild(op); }); c.value = o[d.k] === undefined ? d.choices[0][0] : o[d.k]; }
@@ -721,11 +724,13 @@ function renderOpts() {
     c.id = 'opt_' + d.k;
     c.addEventListener(['text', 'number', 'size', 'num', 'fs'].includes(d.type) ? 'input' : 'change', () => { o[d.k] = d.type === 'check' ? c.checked : (['number', 'size', 'num', 'fs'].includes(d.type) ? (c.value === '' || (d.type === 'fs' && +c.value === 10) ? undefined : +c.value) : c.value); refresh(); });
     if (d.type === 'check') { l.appendChild(c); l.appendChild(k); } else { l.appendChild(k); l.appendChild(c); }
-    if (d.pair) {                    // 対になる 2 つの欄は、半分の長さにして横に並べる
+    if (d.type === 'check') checksBox.appendChild(l);
+    else if (d.pair) {                    // 対になる 2 つの欄は、半分の長さにして横に並べる
       if (!pairBox || pairId !== d.pair) { pairBox = document.createElement('div'); pairBox.className = 'pair'; box.appendChild(pairBox); pairId = d.pair; }
       pairBox.appendChild(l);
     } else box.appendChild(l);
   }
+  if (!checksBox.children.length) checksBox.remove();
   const r = document.createElement('button'); r.id = 'sizeReset'; r.textContent = '既定の大きさに戻す（' + DEFAULT_W + ' × ' + DEFAULT_H + '）';
   r.title = '幅・高さの指定を消して、既定の大きさに戻します'; r.style.marginTop = '4px';
   r.onclick = () => { delete o.width; delete o.height; $('opt_width').value = ''; $('opt_height').value = ''; refresh(); status('図の大きさを、既定（' + DEFAULT_W + ' × ' + DEFAULT_H + '）に戻しました', 3000); };
@@ -741,7 +746,7 @@ function renderSeriesTypes() {
   const sig = names.join('|') + '#' + (cur().opts.marks || []).join(',');
   if (host && sig === seriesSig) return;
   seriesSig = sig;
-  if (!host) { host = document.createElement('div'); host.id = 'seriesTypes'; $('opts').insertBefore(host, $('opts').firstChild); }
+  if (!host) { host = document.createElement('div'); host.id = 'seriesTypes'; $('opts').insertBefore(host, ($('opts').querySelector('.checks') || {}).nextSibling || $('opts').firstChild); }
   host.innerHTML = '';
   const o = cur().opts; if (!Array.isArray(o.marks)) o.marks = [];
   names.forEach((nm, i) => {
@@ -807,7 +812,7 @@ async function draw() {
 function hasLegend(n) {
   if (Array.isArray(n)) return n.some(hasLegend);
   if (!n || typeof n !== 'object') return false;
-  if (n.encoding) for (const ch of ['color', 'fill', 'stroke', 'size', 'shape', 'opacity']) { const e = n.encoding[ch]; if (e && typeof e === 'object' && e.field && e.legend !== null) return true; }
+  if (n.encoding) for (const ch of ['color', 'fill', 'stroke', 'size', 'shape', 'opacity']) { const e = n.encoding[ch]; if (e && typeof e === 'object' && (e.field || e.datum !== undefined) && e.legend !== null) return true; }
   return Object.values(n).some(hasLegend);
 }
 function showLegendOpt(on) { const el = $('opt_legendsize'); if (el) { el.closest('label').style.visibility = on ? '' : 'hidden'; el.disabled = !on; } }

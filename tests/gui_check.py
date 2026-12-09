@@ -219,6 +219,10 @@ def drive():
     check("凡例のない図（ヒストグラム）では、凡例の文字の欄を隠す", [drawn(), js(vis)], [True, False])
     check("幅・高さと、軸・凡例の欄は、半分の長さで横に並ぶ", js("(function(){var a=document.getElementById('opt_width').getBoundingClientRect(), b=document.getElementById('opt_height').getBoundingClientRect(), c=document.getElementById('opt_fontsize').getBoundingClientRect(); return [Math.abs(a.top-b.top) < 3, a.right < b.left, a.width < 200, Math.abs(c.top-a.top) > 10]})()"), [True, True, True, True])
     check("軸・凡例、幅・高さの、説明と入力欄の幅が揃う", js("(function(){function w(id){var e=document.getElementById(id); return [Math.round(e.previousElementSibling.getBoundingClientRect().width), Math.round(e.getBoundingClientRect().width)]} var r=['opt_fontsize','opt_legendsize','opt_width','opt_height'].map(w); return r.every(function(x){return Math.abs(x[0]-r[0][0])<=1 && Math.abs(x[1]-r[0][1])<=1})})()"), True)
+    tab('line'); time.sleep(1)
+    check("チェックボックスは、1 か所（.checks）に集まる", js("(function(){var all=document.querySelectorAll('#opts input[type=checkbox]').length, g=document.querySelectorAll('#opts .checks input[type=checkbox]').length; return all > 1 && all === g})()"), True)
+    tab('dumbbell'); time.sleep(1.2)
+    check("ダンベルにも、凡例の文字の欄がある", [drawn(), js(vis)], [True, True])
     # チェックボックスの説明は、1 行に収まる（固定幅で、変なところで折り返さない）
     tab('line'); time.sleep(1)
     check("チェックボックスの説明が、折り返さない", js("(function(){var r=[]; document.querySelectorAll('#opts label.row.chk > span.k').forEach(function(e){ var h=parseFloat(getComputedStyle(e).lineHeight)||e.getBoundingClientRect().height; r.push(e.getBoundingClientRect().height <= h*1.5)}); return r.length > 0 && r.every(Boolean)})()"), True)
