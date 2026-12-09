@@ -362,9 +362,12 @@ def test_小分割_系列ごとに小さな図へ分ける():
 
 def test_fontsize_option():
     spec = C.build("bar", ["項目", "値"], [["a", "1"], ["b", "2"]], {"fontsize": 16})["spec"]
-    assert spec["config"]["legend"]["labelFontSize"] == 16
     assert spec["config"]["axis"]["labelFontSize"] == 16
+    assert "legend" not in spec["config"]            # 軸だけを指定したとき、凡例は変えない
+    spec = C.build("bar", ["項目", "値"], [["a", "1"], ["b", "2"]], {"legendsize": 18})["spec"]
+    assert spec["config"]["legend"]["labelFontSize"] == 18
+    assert "axis" not in spec["config"]              # 凡例だけを指定したとき、軸は変えない
     spec = C.build("funnel", ["段階", "人数"], [["a", "10"], ["b", "5"]], {"fontsize": 20})["spec"]
     assert '"fontSize": 24' in __import__("json").dumps(spec)      # 値の文字（既定 12）も 2 倍
-    spec = C.build("bar", ["項目", "値"], [["a", "1"]], {"fontsize": 2})["spec"]
-    assert "legend" not in spec.get("config", {})
+    spec = C.build("bar", ["項目", "値"], [["a", "1"]], {"fontsize": 2, "legendsize": 99})["spec"]
+    assert "config" not in spec or ("legend" not in spec["config"] and "axis" not in spec["config"])

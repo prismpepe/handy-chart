@@ -289,18 +289,26 @@ def build(kind, names, rows, opts=None):
 BASE_FONT = 10          # Vega-Lite の軸の目盛りの既定の大きさ
 
 
-def _apply_fontsize(spec, v):
-    """文字の大きさ（px）。軸・凡例・表題と、図の中に書き込む文字（値の表示など）をまとめて合わせる。"""
+def _font(v):
+    """文字の大きさ（px）。6〜48 の数だけ受け付け、それ以外は None（指定なし）。"""
     try:
         f = float(v)
     except (TypeError, ValueError):
+        return None
+    return int(round(f)) if 6 <= f <= 48 else None
+
+
+def _apply_fontsize(spec, opts):
+    """軸（と表題・図の中の文字）と、凡例の文字の大きさを、別々に決める。"""
+    f, g = _font(opts.get("fontsize")), _font(opts.get("legendsize"))
+    if f is None and g is None:
         return
-    if not 6 <= f <= 48:
-        return
-    f = int(round(f))
     cfg = spec.setdefault("config", {})
+    if g is not None:
+        cfg.setdefault("legend", {}).update({"labelFontSize": g, "titleFontSize": g + 1})
+    if f is None:
+        return
     cfg.setdefault("axis", {}).update({"labelFontSize": f, "titleFontSize": f + 1})
-    cfg.setdefault("legend", {}).update({"labelFontSize": f, "titleFontSize": f + 1})
     cfg.setdefault("header", {}).update({"labelFontSize": f, "titleFontSize": f + 1})
     cfg.setdefault("title", {})["fontSize"] = f + 3
     ratio = f / BASE_FONT
@@ -324,7 +332,7 @@ def _finish(kind, spec, opts):
     t = str(opts.get("title") or "").strip()
     if t:
         spec["title"] = t
-    _apply_fontsize(spec, opts.get("fontsize"))
+    _apply_fontsize(spec, opts)
     # 大きさは、画面いっぱい（container）にせず、数で決める。container のままだと、Markdown のエディターなど、
     # 高さが内容で決まる場所に貼ったときに、図が縦へ延々と伸びる（高さが高さを呼ぶ）
     W, H = _size(opts.get("width"), DEFAULT_WIDTH), _size(opts.get("height"), DEFAULT_HEIGHT)

@@ -204,7 +204,13 @@ def drive():
     tab('bar'); time.sleep(.5)
     js("var f = document.getElementById('opt_fontsize'); f.value = '20'; f.dispatchEvent(new Event('input')); null"); time.sleep(1.5)
     check("文字の大きさを 20 にすると、軸の文字が 20px で描かれる", [drawn(), js("(function(){var t=document.querySelector('#chart svg .role-axis-label text'); return t ? Math.round(parseFloat(t.getAttribute('font-size'))) : -1})()")], [True, 20])
-    js("var f = document.getElementById('opt_fontsize'); f.value = ''; f.dispatchEvent(new Event('input')); null"); time.sleep(.5)
+    js("var f = document.getElementById('opt_fontsize'); f.value = '10'; f.dispatchEvent(new Event('input')); null"); time.sleep(.5)
+    check("文字の大きさ: 欄は既定の 10 から始まり、10 に戻すと指定なしになる", [js("document.getElementById('opt_fontsize').value"), js("JSON.parse(document.getElementById('code').value).config") is None or 'axis' not in (js("JSON.parse(document.getElementById('code').value).config") or {})], ['10', True])
+    # 凡例の大きさは、軸とは別に決まる
+    tab('pie'); time.sleep(.5)
+    js("var f = document.getElementById('opt_legendsize'); f.value = '18'; f.dispatchEvent(new Event('input')); null"); time.sleep(1.5)
+    check("凡例の文字の大きさを 18 にすると、凡例の文字だけが 18px になる", [drawn(), js("(function(){var t=document.querySelector('#chart svg .role-legend-label text'); return t ? Math.round(parseFloat(t.getAttribute('font-size'))) : -1})()")], [True, 18])
+    js("var f = document.getElementById('opt_legendsize'); f.value = '10'; f.dispatchEvent(new Event('input')); null"); time.sleep(.5)
     # 外部の CSV を、data の url にそのまま書く（ネットワークが無いときは、この確認だけ飛ばす）
     URL = "https://vega.github.io/vega-lite/data/seattle-weather.csv"
     js("window.__f = null; window.pywebview.api.fetch_csv(%s).then(r => { window.__f = r; }); null" % json.dumps(URL))
