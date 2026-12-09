@@ -286,12 +286,45 @@ def build(kind, names, rows, opts=None):
     return {"spec": _finish(kind, spec, opts), "warnings": warns, "error": ""}
 
 
+BASE_FONT = 10          # Vega-Lite の軸の目盛りの既定の大きさ
+
+
+def _apply_fontsize(spec, v):
+    """文字の大きさ（px）。軸・凡例・表題と、図の中に書き込む文字（値の表示など）をまとめて合わせる。"""
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return
+    if not 6 <= f <= 48:
+        return
+    f = int(round(f))
+    cfg = spec.setdefault("config", {})
+    cfg.setdefault("axis", {}).update({"labelFontSize": f, "titleFontSize": f + 1})
+    cfg.setdefault("legend", {}).update({"labelFontSize": f, "titleFontSize": f + 1})
+    cfg.setdefault("header", {}).update({"labelFontSize": f, "titleFontSize": f + 1})
+    cfg.setdefault("title", {})["fontSize"] = f + 3
+    ratio = f / BASE_FONT
+
+    def walk(n):
+        if isinstance(n, dict):
+            m = n.get("mark")
+            if isinstance(m, dict) and isinstance(m.get("fontSize"), (int, float)):
+                m["fontSize"] = max(6, int(round(m["fontSize"] * ratio)))
+            for x in n.values():
+                walk(x)
+        elif isinstance(n, list):
+            for x in n:
+                walk(x)
+    walk(spec)
+
+
 def _finish(kind, spec, opts):
     """どの入力でも共通の仕上げ: スキーマ・表題・大きさ・基準線。"""
     spec["$schema"] = SCHEMA
     t = str(opts.get("title") or "").strip()
     if t:
         spec["title"] = t
+    _apply_fontsize(spec, opts.get("fontsize"))
     # 大きさは、画面いっぱい（container）にせず、数で決める。container のままだと、Markdown のエディターなど、
     # 高さが内容で決まる場所に貼ったときに、図が縦へ延々と伸びる（高さが高さを呼ぶ）
     W, H = _size(opts.get("width"), DEFAULT_WIDTH), _size(opts.get("height"), DEFAULT_HEIGHT)

@@ -200,6 +200,11 @@ def drive():
     js("var b = document.getElementById('btnClear'); b.click(); null"); time.sleep(.5)
     js("document.getElementById('btnSample').click(); null"); time.sleep(1)
     check("「サンプルを入れる」で、表にサンプルが入り、図が描かれる", [js("grid.length"), drawn()], [5, True])
+    # 文字の大きさ: 設定すると、描かれた凡例の文字が大きくなる
+    tab('bar'); time.sleep(.5)
+    js("var f = document.getElementById('opt_fontsize'); f.value = '20'; f.dispatchEvent(new Event('input')); null"); time.sleep(1.5)
+    check("文字の大きさを 20 にすると、軸の文字が 20px で描かれる", [drawn(), js("(function(){var t=document.querySelector('#chart svg .role-axis-label text'); return t ? Math.round(parseFloat(t.getAttribute('font-size'))) : -1})()")], [True, 20])
+    js("var f = document.getElementById('opt_fontsize'); f.value = ''; f.dispatchEvent(new Event('input')); null"); time.sleep(.5)
     # 外部の CSV を、data の url にそのまま書く（ネットワークが無いときは、この確認だけ飛ばす）
     URL = "https://vega.github.io/vega-lite/data/seattle-weather.csv"
     js("window.__f = null; window.pywebview.api.fetch_csv(%s).then(r => { window.__f = r; }); null" % json.dumps(URL))

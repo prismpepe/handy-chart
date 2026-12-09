@@ -703,7 +703,7 @@ function renderOpts() {
   if (cur().source && kind === 'scatter') srcDefs.push({ k: 'bin', label: '色（数値）を階級に分ける（階級数）', type: 'num' });
   if (cur().source && kind === 'bar') srcDefs.push({ k: 'bin', label: '横軸の数値を階級に分ける（階級数）', type: 'num' });
   const facetDefs = ['bar', 'line', 'area', 'scatter'].includes(kind) ? [{ k: 'facet', label: '系列（色分け）ごとに小さな図に分ける', type: 'check' }] : [];
-  const defs = srcDefs.concat(OPT_DEFS[kind]).concat(facetDefs).concat(refDefs).concat([{ k: 'title', label: '表題', type: 'text' }, { k: 'width', label: '幅（px）', type: 'size' }, { k: 'height', label: '高さ（px）', type: 'size' }]), o = cur().opts, box = $('opts');
+  const defs = srcDefs.concat(OPT_DEFS[kind]).concat(facetDefs).concat(refDefs).concat([{ k: 'title', label: '表題', type: 'text' }, { k: 'fontsize', label: '文字の大きさ（px）', type: 'fs' }, { k: 'width', label: '幅（px）', type: 'size' }, { k: 'height', label: '高さ（px）', type: 'size' }]), o = cur().opts, box = $('opts');
   box.innerHTML = '';
   for (const d of defs) {
     const l = document.createElement('label'); l.className = 'row' + (d.type === 'check' ? ' chk' : '');
@@ -711,9 +711,9 @@ function renderOpts() {
     let c;
     if (d.type === 'select') { c = document.createElement('select'); d.choices.forEach(([v, t]) => { const op = document.createElement('option'); op.value = v; op.textContent = t; c.appendChild(op); }); c.value = o[d.k] === undefined ? d.choices[0][0] : o[d.k]; }
     else if (d.type === 'check') { c = document.createElement('input'); c.type = 'checkbox'; c.checked = !!o[d.k]; }
-    else { c = document.createElement('input'); c.type = d.type === 'number' || d.type === 'size' || d.type === 'num' ? 'number' : 'text'; c.value = o[d.k] === undefined ? '' : o[d.k]; if (d.type === 'number') { c.min = 2; c.max = 100; } else if (d.type === 'num') { c.step = 'any'; c.placeholder = '（なくてもよい）'; } else if (d.type === 'size') { c.min = 100; c.max = 4000; c.step = 10; c.placeholder = '640'.replace('640', d.k === 'width' ? '640' : '380'); c.title = 'コードに書き込む図の大きさ。Markdown に貼ったときも、この大きさで表示されます'; } else c.placeholder = '（なくてもよい）'; }
+    else { c = document.createElement('input'); c.type = d.type === 'number' || d.type === 'size' || d.type === 'num' || d.type === 'fs' ? 'number' : 'text'; c.value = o[d.k] === undefined ? '' : o[d.k]; if (d.type === 'number') { c.min = 2; c.max = 100; } else if (d.type === 'fs') { c.min = 6; c.max = 48; c.step = 1; c.placeholder = '10'; c.title = '軸・凡例・表題・図の中の文字の大きさ（既定は 10）。大きくすると、凡例なども読みやすくなります'; } else if (d.type === 'num') { c.step = 'any'; c.placeholder = '（なくてもよい）'; } else if (d.type === 'size') { c.min = 100; c.max = 4000; c.step = 10; c.placeholder = '640'.replace('640', d.k === 'width' ? '640' : '380'); c.title = 'コードに書き込む図の大きさ。Markdown に貼ったときも、この大きさで表示されます'; } else c.placeholder = '（なくてもよい）'; }
     c.id = 'opt_' + d.k;
-    c.addEventListener(['text', 'number', 'size', 'num'].includes(d.type) ? 'input' : 'change', () => { o[d.k] = d.type === 'check' ? c.checked : (['number', 'size', 'num'].includes(d.type) ? (c.value === '' ? undefined : +c.value) : c.value); refresh(); });
+    c.addEventListener(['text', 'number', 'size', 'num', 'fs'].includes(d.type) ? 'input' : 'change', () => { o[d.k] = d.type === 'check' ? c.checked : (['number', 'size', 'num', 'fs'].includes(d.type) ? (c.value === '' ? undefined : +c.value) : c.value); refresh(); });
     if (d.type === 'check') { l.appendChild(c); l.appendChild(k); } else { l.appendChild(k); l.appendChild(c); }
     box.appendChild(l);
   }
