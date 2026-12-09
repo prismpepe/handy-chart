@@ -131,10 +131,10 @@ def drive():
     check("境界のドラッグで、コード欄が高くなる", h1 > h0 + 50, True)
     js("document.getElementById('vsplit').dispatchEvent(new MouseEvent('dblclick', {bubbles: true})); null"); time.sleep(.3)
     check("ダブルクリックで、元の高さ（200）に戻る", js("Math.round(document.getElementById('code').getBoundingClientRect().height)"), 200)
-    # 見出し付きでコピー: 1 行目が見出しのときは隠れ、見出しなしのときだけ出る
-    check("1 行目が見出しなら、「見出し付きでコピー」は出ない", js("document.getElementById('btnCopyHead').hidden"), True)
+    # 見出し付きでコピー: 「1 行目は見出し」の設定に関係なく、いつも使える（1 行目はデータの 1 行なので、列の名前は別）
+    check("「見出し付きでコピー」は、設定に関係なくいつも出る", js("document.getElementById('btnCopyHead').hidden"), False)
     js("var h = document.getElementById('hasHeader'); h.checked = false; h.dispatchEvent(new Event('change')); null"); time.sleep(.5)
-    check("見出しなしなら、「見出し付きでコピー」が出る", js("document.getElementById('btnCopyHead').hidden"), False)
+    check("見出しを外しても、出ている", js("document.getElementById('btnCopyHead').hidden"), False)
     js("var h = document.getElementById('hasHeader'); h.checked = true; h.dispatchEvent(new Event('change')); null"); time.sleep(.5)
     # 入力の保存・読み込み（Python 側と同じ形で往復）
     js("window.__d = {format: 'HandyChart-input', version: 1, kind: 'bar', text: cur().txt, hasHeader: cur().hasHeader, opts: cur().opts}; null")
