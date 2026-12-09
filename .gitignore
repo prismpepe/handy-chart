@@ -6,3 +6,6 @@ __pycache__/
 .pytest_cache/
 build.log
 _shots/
+_build.log
+_gui.log
+_tmp_line.txt

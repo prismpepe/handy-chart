@@ -1,5 +1,6 @@
 // README・説明書用の画面写真を撮る（dist/HandyChart.exe を、一時の設定フォルダーで動かす）。
 //   node tools/make_screenshots.mjs        → docs/images/HandyChart-*.png
+//   node tools/make_screenshots.mjs bar,search,settings   （種類の名前のほか、search（図を探す）と settings（設定欄）も撮れる）
 import { spawn } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -33,7 +34,21 @@ const shot = async name => {
 try {
   await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
   await until(`document.querySelectorAll('#tabs .tab').length > 5 && !!document.querySelector('#chart svg')`, 30);
-  for (const k of (process.argv[2] ? process.argv[2].split(',') : ['bar', 'combo', 'line', 'area', 'scatter', 'pie', 'histogram', 'boxplot', 'heatmap'])) {
+  for (const k of (process.argv[2] ? process.argv[2].split(',') : ['bar', 'combo', 'line', 'area', 'scatter', 'pie', 'histogram', 'boxplot', 'heatmap', 'candle', 'waterfall', 'errorbar', 'dumbbell', 'polar', 'funnel', 'gantt', 'parallel', 'bump', 'calendar', 'radar', 'search', 'settings'])) {
+    if (k === 'search') {            // 「図を探す」に打ったところ（カテゴリーをまたいで絞られる）
+      await ev(`document.querySelector('#tabs .tab[data-k=bar]').click(); null`); await sleep(800);
+      await ev(`(() => { const e = document.getElementById('tabSearch'); e.value = '順位'; e.dispatchEvent(new Event('input')); })(); null`); await sleep(600);
+      await shot('menu-search');
+      await ev(`(() => { const e = document.getElementById('tabSearch'); e.value = ''; e.dispatchEvent(new Event('input')); })(); null`);
+      continue;
+    }
+    if (k === 'settings') {          // 設定欄が全部入る高さで撮る
+      await send('Emulation.setDeviceMetricsOverride', { width: W, height: 1250, deviceScaleFactor: 1, mobile: false });
+      await ev(`document.querySelector('#tabs .tab[data-k=line]').click(); null`); await sleep(1800);
+      await shot('settings');
+      await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+      continue;
+    }
     await ev(`document.querySelector('#tabs .tab[data-k=${k}]').click(); null`);
     await sleep(1800);
     await shot(k);
