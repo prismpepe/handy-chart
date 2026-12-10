@@ -364,6 +364,8 @@ def _finish(kind, spec, opts):
     if "column" in enc or "row" in enc:               # 小分割（列・行）の図では、fit が使えない（図が広がってしまう）
         spec["autosize"] = {"type": "pad"}
     if opts.get("fluid") and kind not in NO_FLUID_KINDS and not pw and not (opts.get("facet") and kind in FACET_KINDS):
+        if kind in ASPECT_KINDS:                      # 縦横比のヒント。描く側が、枠の幅から高さを決める（ヒントを知らない所では、数の高さで描く）
+            spec["usermeta"] = {"aspectRatio": round(W / H, 4)}
         spec["width"] = "container"                   # 横幅だけ可変（貼り先の幅いっぱい）。高さは数のまま（高さが内容で決まる場所で、伸び続けないように）
     spec = _apply_control(kind, spec, opts)
     spec = _apply_range(kind, spec, opts)
@@ -614,7 +616,8 @@ def _apply_ref(kind, spec, opts):
     return spec
 
 
-NO_FLUID_KINDS = ("pie", "polar", "radar", "slope", "violin", "ridge", "splom")        # 円形の図・小分割や格子の図は、横幅を可変にできない（広げても大きくならない／はみ出す）
+ASPECT_KINDS = ("pie", "polar", "radar", "slope")        # 円形などの図: 幅いっぱいにするときは、縦横比を保つ（描く側が、幅から高さを決める）
+NO_FLUID_KINDS = ("violin", "ridge", "splom")        # 円形の図・小分割や格子の図は、横幅を可変にできない（広げても大きくならない／はみ出す）
 RANGE_KINDS = ("scatter", "bar", "line", "area", "combo")
 
 

@@ -82,6 +82,11 @@ def drive():
         a_, b_ = [int(x) for x in ext.split("/")]
         check("%s: 横幅を可変にすると、図が枠の幅いっぱいに広がる" % k, a_ >= 0.6 * b_, True)
         js("document.getElementById('sizeReset').click(); null"); time.sleep(.3)
+    for k in ('pie', 'polar', 'radar', 'slope'):
+        tab(k); time.sleep(.6)
+        js("var o = document.getElementById('opt_fluid'); o.checked = true; o.dispatchEvent(new Event('change')); null"); time.sleep(1.0)
+        check("%s: 横幅を可変にすると、枠の幅いっぱいに広がり、縦横比（640:380）を保つ" % k, js("(() => { const r = document.querySelector('#chart svg').getBoundingClientRect(), c = document.getElementById('chart').clientWidth; return Math.abs(r.width - c) < 6 && Math.abs(r.width / r.height - 640 / 380) < 0.05; })()"), True)
+        js("document.getElementById('sizeReset').click(); null"); time.sleep(.3)
     tab('bar'); time.sleep(.5)
     js("var o = document.getElementById('opt_fluid'); o.checked = true; o.dispatchEvent(new Event('change')); null"); time.sleep(1)
     check("横幅を可変にすると、コードの width が container になり、高さは数のまま。幅の欄は使えない", js("(() => { const c = JSON.parse(document.getElementById('code').value); return [c.width, c.height, document.getElementById('opt_width').disabled].join('|'); })()"), 'container|380|true')
