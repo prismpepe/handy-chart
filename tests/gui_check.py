@@ -387,10 +387,21 @@ def drive():
     check("★ を押すと、よく使うから外れる", [favtabs(), star()], ['["pie","bar"]', '☆'])
     for k in ('line', 'area', 'scatter', 'histogram', 'boxplot', 'heatmap', 'candle', 'waterfall', 'funnel', 'gantt'):
         js("kind = '%s'; toggleFav('%s'); null" % (k, k))
+    time.sleep(1.0)
     check("登録は 12 個まで（13 個目は入らない）", [len(json.loads(favs())), 'dummy'], [12, 'dummy'])
     js("toggleFav('errorbar'); null"); time.sleep(.2)
     check("12 個のとき、さらに入れようとしても増えない", len(json.loads(favs())), 12)
-    js("favs = []; saveFavs(); renderFavs(); filterTabs(); null"); time.sleep(.3)
+    # 複数のウィンドウ: 別のウィンドウが登録した内容を消さずに、変更を重ねる。前面に戻ったとき・開いたときに取り込む
+    api.set_prefs({'favs': 'pie,line'}); time.sleep(.2)
+    js("toggleFav('radar'); null"); time.sleep(.6)
+    check("ほかのウィンドウで登録した図（円・折れ線）を消さずに、自分の変更を重ねる", [favs(), api.get_prefs().get('favs')], ['["pie","line","radar"]', 'pie,line,radar'])
+    api.set_prefs({'favs': 'area,bar'}); time.sleep(.2)
+    js("window.dispatchEvent(new Event('focus')); null"); time.sleep(.6)
+    check("ウィンドウが前面に戻ると、ほかのウィンドウの変更が、画面に出る", [favs(), favtabs()], ['["area","bar"]', '["area","bar"]'])
+    api.set_prefs({'favs': 'gantt'}); time.sleep(.2)
+    js("Array.from(document.querySelectorAll('#cats .cat')).pop().click(); null"); time.sleep(.8)
+    check("「よく使う」を開くと、保存されている最新の内容を読み直す", [favs(), js("kind")], ['["gantt"]', 'gantt'])
+    api.set_prefs({'favs': ''}); js("syncFavs(); document.querySelector('#cats .cat').click(); null"); time.sleep(.5)
     print('RESULT %d / %d' % (sum(results), len(results)), flush=True)
     w.destroy()
 

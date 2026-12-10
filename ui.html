@@ -682,7 +682,7 @@ async function bootMain() {
   if (THEMES.some(t => t[0] === prefs.theme)) $('theme').value = prefs.theme;
   if (Number.isInteger(prefs.leftW) && prefs.leftW > 0) setLeftW(prefs.leftW);
   if (Number.isInteger(prefs.codeH)) setCodeH(prefs.codeH);
-  favs = String(prefs.favs || '').split(',').filter((k, i, a) => KINDS[k] && a.indexOf(k) === i).slice(0, FAV_MAX);
+  favs = parseFavs(prefs.favs);
   const k0 = KINDS[prefs.kind] ? prefs.kind : 'bar';
   renderFavs();
   if (prefs.favOn === true && favs.includes(k0)) showGroup(FAV);
@@ -741,7 +741,8 @@ function buildTabs() {
   }
   // よく使う: 並びの最後。利用者が選んだ図だけを入れる（未登録のときは、空で、案内を出す）
   const fc = document.createElement('button'); fc.className = 'cat'; fc.textContent = FAV; fc.dataset.g = FAV;
-  fc.onclick = () => {
+  fc.onclick = async () => {
+    await syncFavs();                                         // 開くたびに、保存されている最新の内容を読み直す
     $('tabSearch').value = ''; showGroup(FAV);
     const k = favs.includes(lastInGroup[FAV]) ? lastInGroup[FAV] : favs[0];
     if (k) selectKind(k);                                     // 空のときは、図を出さず、案内だけを出す
@@ -760,14 +761,31 @@ function renderFavs() {
   updateFavBtn();
 }
 function saveFavs() { try { api().set_prefs({ favs: favs.join(',') }); } catch (e) { } }
-function toggleFav(k) {
-  if (favs.includes(k)) { favs = favs.filter(q => q !== k); status('「よく使う」から外しました: ' + KINDS[k].label, 3000); }
-  else if (favs.length >= FAV_MAX) { status('「よく使う」は ' + FAV_MAX + ' 個までです。外してから入れてください', 4000); return; }
-  else { favs.push(k); status('「よく使う」に入れました: ' + KINDS[k].label, 3000); }
-  saveFavs(); renderFavs(); filterTabs();
+// 「よく使う」は、複数のウィンドウで開いていても壊れないよう、変える前に、保存されている最新の内容を読み直してから、変更を重ねる
+// （自分の持っている一覧をそのまま書くと、ほかのウィンドウで登録した図が消える）。操作は 1 つずつ順に行う
+const parseFavs = v => String(v || '').split(',').filter((k, i, a) => KINDS[k] && a.indexOf(k) === i).slice(0, FAV_MAX);
+async function freshFavs() { try { return parseFavs((await api().get_prefs()).favs); } catch (e) { return favs; } }
+let favChain = Promise.resolve();
+function favEdit(fn) {
+  favChain = favChain.then(async () => {
+    favs = await freshFavs();
+    if (fn() !== false) { try { await api().set_prefs({ favs: favs.join(',') }); } catch (e) { } }
+    renderFavs(); filterTabs();
+  }).catch(() => { });
+  return favChain;
 }
-function moveFav(k, d) { const i = favs.indexOf(k), j = i + d; if (i < 0 || j < 0 || j >= favs.length) return; [favs[i], favs[j]] = [favs[j], favs[i]]; saveFavs(); renderFavs(); filterTabs(); }
-function moveFavTo(k, target) { favs = favs.filter(q => q !== k); favs.splice(favs.indexOf(target), 0, k); saveFavs(); renderFavs(); filterTabs(); }
+// ほかのウィンドウでの変更を、画面へ取り込む（ウィンドウを前面にしたとき・「よく使う」を開いたとき）
+async function syncFavs() { const f = await freshFavs(); if (f.join() !== favs.join()) { favs = f; renderFavs(); filterTabs(); } }
+window.addEventListener('focus', () => { if (tabsReady) syncFavs(); });
+function toggleFav(k) {
+  return favEdit(() => {
+    if (favs.includes(k)) { favs = favs.filter(q => q !== k); status('「よく使う」から外しました: ' + KINDS[k].label, 3000); }
+    else if (favs.length >= FAV_MAX) { status('「よく使う」は ' + FAV_MAX + ' 個までです。外してから入れてください', 4000); return false; }
+    else { favs.push(k); status('「よく使う」に入れました: ' + KINDS[k].label, 3000); }
+  });
+}
+function moveFav(k, d) { return favEdit(() => { const i = favs.indexOf(k), j = i + d; if (i < 0 || j < 0 || j >= favs.length) return false; [favs[i], favs[j]] = [favs[j], favs[i]]; }); }
+function moveFavTo(k, target) { return favEdit(() => { if (!favs.includes(k) || !favs.includes(target)) return false; favs = favs.filter(q => q !== k); favs.splice(favs.indexOf(target), 0, k); }); }
 function openTabMenu(k, x, y, inFav) {
   const on = favs.includes(k), i = favs.indexOf(k);
   showCtxMenu(x, y, [
