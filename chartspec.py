@@ -357,7 +357,7 @@ def _finish(kind, spec, opts):
         spec["spec"]["height"] = int(spec.pop("_panel_height", H))
         return spec
     pw, ph = spec.pop("_panel_w", None), spec.pop("_panel_h", None)
-    if "vconcat" in spec:                             # 散布図行列: 幅・高さは、1 枚ごとの図に付けてある
+    if "concat" in spec:                              # 散布図行列: 幅・高さは、1 枚ごとの図に付けてある
         return spec
     spec["width"], spec["height"] = pw or W, ph or H
     enc = spec.get("encoding") or {}
@@ -1352,9 +1352,9 @@ def _splom(data, types, titles, used, opts, scheme):
                 unit = {"mark": {"type": "point", "filled": True, "size": 36, "opacity": 0.65},
                         "encoding": {"x": q(keys[xs], xt), "y": q(keys[ys], yt), "tooltip": {"field": "c", "type": "nominal", "title": titles["c"]}}}
             unit["width"] = unit["height"] = pw
-            line.append(unit)
-        grid.append({"hconcat": line})
-    return {"data": {"values": list(rows.values())}, "vconcat": grid}
+            grid.append(unit)
+    # 1 つの格子（列数 n）に並べ、全ての図の枠をそろえる（行ごとに軸の幅が違っても、ずれない）
+    return {"data": {"values": list(rows.values())}, "concat": grid, "columns": n, "align": "all", "spacing": 12}
 
 
 def _mosaic(data, types, titles, used, opts, scheme):

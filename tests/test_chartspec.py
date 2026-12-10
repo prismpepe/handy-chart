@@ -496,7 +496,7 @@ def test_more_kinds_build_and_structure():
     assert sp["transform"][0]["density"] == "v" and "column" in sp["encoding"] and sp["width"] < 400
     n, r = C.SAMPLES["splom"]
     sp = C.build("splom", n, r, {})["spec"]
-    assert len(sp["vconcat"]) == 4 and len(sp["vconcat"][0]["hconcat"]) == 4 and len(sp["data"]["values"]) == 8
+    assert len(sp["concat"]) == 16 and sp["columns"] == 4 and sp["align"] == "all" and len(sp["data"]["values"]) == 8
     n, r = C.SAMPLES["mosaic"]
     vs = C.build("mosaic", n, r, {})["spec"]["data"]["values"]
     assert abs(max(v["x1"] for v in vs) - 1) < 1e-9 and abs(max(v["y1"] for v in vs) - 1) < 1e-9
