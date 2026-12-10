@@ -363,6 +363,8 @@ def _finish(kind, spec, opts):
     enc = spec.get("encoding") or {}
     if "column" in enc or "row" in enc:               # 小分割（列・行）の図では、fit が使えない（図が広がってしまう）
         spec["autosize"] = {"type": "pad"}
+    if opts.get("fluid") and not pw and not (opts.get("facet") and kind in FACET_KINDS):
+        spec["width"] = "container"                   # 横幅だけ可変（貼り先の幅いっぱい）。高さは数のまま（高さが内容で決まる場所で、伸び続けないように）
     spec = _apply_control(kind, spec, opts)
     spec = _apply_range(kind, spec, opts)
     spec = _apply_ref(kind, spec, opts)

@@ -507,3 +507,12 @@ def test_splom_needs_two_columns_and_no_url():
     assert res["error"]
     for k in ("violin", "ridge", "splom", "mosaic"):
         assert C.build_url(k, "https://example.com/a.csv", ["a", "b"], ["nominal", "quantitative"], {})["error"]
+
+
+def test_fluid_width_keeps_numeric_height():
+    n, r = C.SAMPLES["bar"]
+    sp = C.build("bar", n, r, {"fluid": True, "height": 500})["spec"]
+    assert sp["width"] == "container" and sp["height"] == 500
+    assert C.build("bar", n, r, {})["spec"]["width"] == 640
+    sp = C.build("violin", *C.SAMPLES["violin"], {"fluid": True})["spec"]
+    assert sp["width"] != "container"              # 1 枚ごとの大きさで描く図は、可変にしない

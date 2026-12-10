@@ -757,7 +757,8 @@ function renderOpts() {
   if (cur().source && kind === 'scatter') srcDefs.push({ k: 'bin', label: '階級数', tip: '色の数値を、階級に分けます（階級数）', type: 'num' });
   if (cur().source && kind === 'bar') srcDefs.push({ k: 'bin', label: '階級数', tip: '横軸の数値を、階級に分けます（階級数）', type: 'num' });
   const facetDefs = ['bar', 'line', 'area', 'scatter'].includes(kind) ? [{ k: 'facet', label: '系列（色分け）ごとに小さな図に分ける', type: 'check' }] : [];
-  const defs = srcDefs.concat(OPT_DEFS[kind]).concat(facetDefs).concat(rangeDefs).concat(refDefs).concat([{ k: 'title', label: '表題', type: 'text' }, { k: 'fontsize', label: '軸の文字', type: 'fs', pair: 1 }, { k: 'legendsize', label: '凡例の文字', type: 'fs', pair: 1 }, { k: 'width', label: '幅', type: 'size', pair: 2 }, { k: 'height', label: '高さ', type: 'size', pair: 2 }].filter(d => !(kind === 'splom' && d.k === 'height'))), o = cur().opts, box = $('opts');
+  const fluidDefs = ['splom', 'violin'].includes(kind) ? [] : [{ k: 'fluid', label: '横幅を可変にする（貼り先の幅いっぱい）', type: 'check' }];
+  const defs = srcDefs.concat(OPT_DEFS[kind]).concat(facetDefs).concat(rangeDefs).concat(refDefs).concat(fluidDefs).concat([{ k: 'title', label: '表題', type: 'text' }, { k: 'fontsize', label: '軸の文字', type: 'fs', pair: 1 }, { k: 'legendsize', label: '凡例の文字', type: 'fs', pair: 1 }, { k: 'width', label: '幅', type: 'size', pair: 2 }, { k: 'height', label: '高さ', type: 'size', pair: 2 }].filter(d => !(kind === 'splom' && d.k === 'height'))), o = cur().opts, box = $('opts');
   box.innerHTML = '';
   let pairId = 0;
   const checksBox = document.createElement('div'); checksBox.className = 'checks'; box.appendChild(checksBox);
@@ -779,10 +780,12 @@ function renderOpts() {
       fieldsBox.appendChild(l);
     }
   }
+  const fl = $('opt_fluid');           // 横幅を可変にすると、幅の欄は使えない
+  if (fl) { const sync = () => { $('opt_width').disabled = fl.checked; }; sync(); fl.addEventListener('change', sync); }
   if (!checksBox.children.length) checksBox.remove();
   const r = document.createElement('button'); r.id = 'sizeReset'; r.textContent = '既定の大きさに戻す（' + DEFAULT_W + ' × ' + DEFAULT_H + '）';
   r.title = '幅・高さの指定を消して、既定の大きさに戻します'; r.style.marginTop = '4px';
-  r.onclick = () => { delete o.width; delete o.height; $('opt_width').value = DEFAULT_W; if ($('opt_height')) $('opt_height').value = DEFAULT_H; refresh(); status('図の大きさを、既定（' + DEFAULT_W + ' × ' + DEFAULT_H + '）に戻しました', 3000); };
+  r.onclick = () => { delete o.width; delete o.height; delete o.fluid; if ($('opt_fluid')) { $('opt_fluid').checked = false; $('opt_width').disabled = false; } $('opt_width').value = DEFAULT_W; if ($('opt_height')) $('opt_height').value = DEFAULT_H; refresh(); status('図の大きさを、既定（' + DEFAULT_W + ' × ' + DEFAULT_H + '）に戻しました', 3000); };
   box.appendChild(r);
   seriesSig = null; renderSeriesTypes();
 }
@@ -873,7 +876,7 @@ async function render(spec, my, fit) {      // fit: 画面では、枠いっぱ�
     const panels = spec.encoding && (spec.encoding.row || spec.encoding.column);      // 列・行の小分割は、幅・高さが 1 枚ごとの大きさなので、枠いっぱいにしない
     // 幅・高さを指定していない方向は、枠いっぱいに描く。指定した方向は、その大きさで描く（枠より大きければ、スクロールする）
     const co = (cur() && cur().opts) || {};
-    const shown = fit && !panels ? Object.assign({}, spec, { width: co.width === undefined ? 'container' : spec.width, height: co.height === undefined ? 'container' : spec.height }) : spec;
+    const shown = fit && !panels ? Object.assign({}, spec, { width: co.width === undefined || co.fluid ? 'container' : spec.width, height: co.height === undefined ? 'container' : spec.height }) : spec;
     const r = await vegaEmbed('#chart', shown, { actions: false, renderer: 'svg', mode: 'vega-lite' });
     if (my !== undefined && my !== seq) { r.view.finalize(); return; }
     view = r.view; lastSpec = spec; setSave(true);
@@ -899,7 +902,8 @@ $('btnSaveMd').onclick = async () => saved(await api().save_text('md', fname('md
 async function withExportView(fn) {         // 書き出しは、画面の大きさに左右されないよう、コードのとおりに別に描いて取る
   const d = document.createElement('div'); d.style.cssText = 'position:absolute;left:-9999px;top:0;width:1000px;height:640px';
   document.body.appendChild(d);
-  try { const r = await vegaEmbed(d, lastSpec, { actions: false, renderer: 'svg', mode: 'vega-lite' }); try { return await fn(r.view); } finally { r.view.finalize(); } }
+  const es = lastSpec.width === 'container' ? Object.assign({}, lastSpec, { width: (cur().opts.width || 640) }) : lastSpec;      // 画像にするときは、数の幅で
+  try { const r = await vegaEmbed(d, es, { actions: false, renderer: 'svg', mode: 'vega-lite' }); try { return await fn(r.view); } finally { r.view.finalize(); } }
   finally { d.remove(); }
 }
 $('btnSaveSvg').onclick = async () => { if (lastSpec) saved(await api().save_text('svg', fname('svg'), await withExportView(v => v.toSVG()))); };
