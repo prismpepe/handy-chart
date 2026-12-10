@@ -205,6 +205,8 @@ const OPT_DEFS = {
   line: [{ k: 'points', label: '点を表示', type: 'check' }, { k: 'smooth', label: 'なめらかな線', type: 'check' }, { k: 'step', label: '階段状の線', type: 'check' }, { k: 'labels', label: '値を表示', type: 'check' }, { k: 'cumulative', label: '累積で表す', type: 'check' }, { k: 'control', label: '管理線（平均と ±3σ）', type: 'check' }],
   area: [{ k: 'stack', label: '系列が複数', type: 'select', choices: [['zero', '積み上げ'], ['normalize', '100% 積み上げ'], ['center', '中央に積む（ストリーム）'], ['none', '重ねる']] }, { k: 'cumulative', label: '累積で表す', type: 'check' }],
   scatter: [{ k: 'trend', label: '近似線', type: 'select', choices: [['none', 'なし'], ['linear', '直線'], ['loess', 'なめらかな曲線'], ['poly', '2 次曲線']] }, { k: 'bin2d', label: 'マス目に数える', type: 'number' }],
+  violin: [], ridge: [], strip: [], band: [], splom: [],
+  mosaic: [{ k: 'labels', label: '割合を表示', type: 'check' }],
   pareto: [{ k: 'ref80', label: '80% の線を引く', type: 'check' }],
   pyramid: [{ k: 'labels', label: '値を表示', type: 'check' }],
   slope: [],
@@ -227,6 +229,12 @@ const OPT_DEFS = {
 };
 const HINTS = {
   bar: '項目ごとの値を、棒で比べます。系列の列（2 列目から、何列でも）があると、色分けして積み上げ（または並べ）ます。Handy Diagram の XY チャートと同じ表です。',
+  violin: '値の分布の形（密度）を、左右対称の面で見ます。項目（省略可）ごとに並べます。箱ひげ図では分からない、山が 2 つあるような分布が分かります。',
+  ridge: '項目ごとの値の分布（密度）を、縦に重ねて並べます。項目ごとに分布の位置や広がりを比べます。',
+  strip: '1 件ずつの値を、点で並べます（横にばらして重なりを避けます）。項目（省略可）ごとに、中央値の印も付きます。件数が少ないときに向きます。',
+  band: '値の線に、下限〜上限の帯を重ねます。信頼区間や、予測の幅を見せるときに使います。',
+  splom: '名前（1 列目）ごとの、数値の列（2 列目から、最大 6 列）どうしの散布図を、縦横に並べます。列どうしの関係を、一度に見ます。',
+  mosaic: '横幅が「横の区分」の合計、縦が「縦の区分」の割合の図です（マリメッコ）。区分ごとの規模と構成を、一度に見ます。',
   pareto: '項目ごとの件数を、大きい順の棒で見せ、累積の比率を線（右の軸）で重ねます。上位の少数が全体の大半を占めるかを見るのに使います。点線は 80% です。',
   pyramid: '区分ごとの 2 つの値（男女など）を、左右に向かい合う棒で比べます。左の値の列と、右の値の列を指定します。',
   slope: '項目ごとの、前と後の 2 時点の値を、線で結びます。増えた線は青、減った線は赤で、両端に名前と値を出します。',
@@ -673,17 +681,17 @@ async function loadVega() {
   $('vlver').textContent = 'Vega-Lite ' + (window.vegaLite && vegaLite.version ? vegaLite.version : '');
 }
 const KIND_GROUPS = [
-  ['基本', ['bar', 'combo', 'line', 'area', 'pie']],
-  ['分布・関係', ['scatter', 'histogram', 'boxplot', 'errorbar', 'heatmap']],
+  ['基本', ['bar', 'combo', 'line', 'band', 'area', 'pie']],
+  ['分布・関係', ['scatter', 'splom', 'histogram', 'boxplot', 'violin', 'ridge', 'strip', 'errorbar', 'heatmap']],
   ['比較・順位', ['dumbbell', 'slope', 'bullet', 'pyramid', 'bump', 'radar', 'parallel', 'polar']],
-  ['流れ・構成', ['waterfall', 'funnel', 'pareto']],
+  ['流れ・構成', ['waterfall', 'funnel', 'pareto', 'mosaic']],
   ['日付・時間', ['gantt', 'calendar', 'candle']],
 ];
 // 探すときの別名（図の名前とは別の呼び方）
 const KIND_ALIASES = {
   bar: '棒グラフ 縦棒', line: '推移', area: 'エリア', combo: '複合 2軸', scatter: '散布 バブル 相関', pie: '円グラフ ドーナツ 割合 構成比', histogram: '度数分布',
   boxplot: '箱ひげ 四分位', heatmap: 'ヒート', candle: '株価 ローソク', waterfall: '増減 滝', errorbar: '誤差 信頼区間', dumbbell: '比較 前後', polar: '鶏頭 ローズ 放射',
-  funnel: '漏斗 コンバージョン', gantt: '工程表 スケジュール 日程', parallel: '多変量', bump: '順位 ランキング', calendar: '日付 ヒートマップ', radar: 'レーダー スパイダー クモの巣', pareto: 'QC 不具合 ABC 累積比率 80', pyramid: '人口 男女 左右 年齢', slope: '前後 変化 2時点', bullet: '目標 達成 実績 KPI',
+  funnel: '漏斗 コンバージョン', gantt: '工程表 スケジュール 日程', parallel: '多変量', bump: '順位 ランキング', calendar: '日付 ヒートマップ', radar: 'レーダー スパイダー クモの巣', violin: '密度 分布の形 バイオリン', ridge: 'ジョイプロット 密度 分布', strip: 'ドットプロット 点 ジッター', band: '信頼区間 予測 範囲 帯', splom: '散布図行列 相関 ペア', mosaic: 'マリメッコ モザイク 構成', pareto: 'QC 不具合 ABC 累積比率 80', pyramid: '人口 男女 左右 年齢', slope: '前後 変化 2時点', bullet: '目標 達成 実績 KPI',
 };
 let activeGroup = '';
 const lastInGroup = {};        // カテゴリーごとに、最後に開いた図
@@ -861,7 +869,8 @@ async function render(spec, my, fit) {      // fit: 画面では、枠いっぱ�
   $('empty').style.display = 'none'; $('perr').textContent = '';
   try {
     if (view) { view.finalize(); view = null; }
-    const shown = fit ? Object.assign({}, spec, { width: 'container', height: 'container' }) : spec;
+    const panels = spec.encoding && (spec.encoding.row || spec.encoding.column);      // 列・行の小分割は、幅・高さが 1 枚ごとの大きさなので、枠いっぱいにしない
+    const shown = fit && !panels ? Object.assign({}, spec, { width: 'container', height: 'container' }) : spec;
     const r = await vegaEmbed('#chart', shown, { actions: false, renderer: 'svg', mode: 'vega-lite' });
     if (my !== undefined && my !== seq) { r.view.finalize(); return; }
     view = r.view; lastSpec = spec; setSave(true);

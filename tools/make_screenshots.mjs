@@ -34,7 +34,7 @@ const shot = async name => {
 try {
   await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
   await until(`document.querySelectorAll('#tabs .tab').length > 5 && !!document.querySelector('#chart svg')`, 30);
-  for (const k of (process.argv[2] ? process.argv[2].split(',') : ['bar', 'combo', 'line', 'area', 'scatter', 'pie', 'histogram', 'boxplot', 'heatmap', 'candle', 'waterfall', 'errorbar', 'dumbbell', 'polar', 'funnel', 'gantt', 'parallel', 'bump', 'calendar', 'radar', 'pareto', 'pyramid', 'slope', 'bullet', 'search', 'settings'])) {
+  for (const k of (process.argv[2] ? process.argv[2].split(',') : ['bar', 'combo', 'line', 'area', 'scatter', 'pie', 'histogram', 'boxplot', 'heatmap', 'candle', 'waterfall', 'errorbar', 'dumbbell', 'polar', 'funnel', 'gantt', 'parallel', 'bump', 'calendar', 'radar', 'pareto', 'pyramid', 'slope', 'bullet', 'violin', 'ridge', 'strip', 'band', 'splom', 'mosaic', 'search', 'settings'])) {
     if (k === 'search') {            // 「図を探す」に打ったところ（カテゴリーをまたいで絞られる）
       await ev(`document.querySelector('#tabs .tab[data-k=bar]').click(); null`); await sleep(800);
       await ev(`(() => { const e = document.getElementById('tabSearch'); e.value = '順位'; e.dispatchEvent(new Event('input')); })(); null`); await sleep(600);

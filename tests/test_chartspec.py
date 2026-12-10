@@ -111,6 +111,8 @@ def test_大きさは数で決める_containerにしない():
     names, rows = C.SAMPLES["bar"]
     for k, (n, r) in C.SAMPLES.items():
         sp = C.build(k, n, r)["spec"]
+        if k in ("violin", "ridge", "splom"):          # 1 枚ごとの図に大きさを付ける種類
+            continue
         assert sp["width"] == 640 and sp["height"] == 380, k      # container だと、Markdown の中で縦へ伸び続ける
     sp = C.build("bar", names, rows, {"width": 900, "height": "500"})["spec"]
     assert (sp["width"], sp["height"]) == (900, 500)
@@ -482,3 +484,26 @@ def test_axis_range_set_only_when_given():
 def test_axis_range_bar_horizontal_uses_x():
     sp = C.build("bar", ["c", "v"], [["a", "5"], ["b", "9"]], {"orient": "h", "ymax": 20})["spec"]
     assert sp["layer"][0]["encoding"]["x"]["scale"]["domainMax"] == 20
+
+
+def test_more_kinds_build_and_structure():
+    for k in ("violin", "ridge", "strip", "band", "splom", "mosaic"):
+        n, r = C.SAMPLES[k]
+        res = C.build(k, n, r, {})
+        assert res["spec"] and not res["error"], k
+    n, r = C.SAMPLES["violin"]
+    sp = C.build("violin", n, r, {})["spec"]
+    assert sp["transform"][0]["density"] == "v" and "column" in sp["encoding"] and sp["width"] < 400
+    n, r = C.SAMPLES["splom"]
+    sp = C.build("splom", n, r, {})["spec"]
+    assert len(sp["vconcat"]) == 4 and len(sp["vconcat"][0]["hconcat"]) == 4 and len(sp["data"]["values"]) == 8
+    n, r = C.SAMPLES["mosaic"]
+    vs = C.build("mosaic", n, r, {})["spec"]["data"]["values"]
+    assert abs(max(v["x1"] for v in vs) - 1) < 1e-9 and abs(max(v["y1"] for v in vs) - 1) < 1e-9
+
+
+def test_splom_needs_two_columns_and_no_url():
+    res = C.build("splom", ["名前", "身長"], [["A", "1"], ["B", "2"]], {})
+    assert res["error"]
+    for k in ("violin", "ridge", "splom", "mosaic"):
+        assert C.build_url(k, "https://example.com/a.csv", ["a", "b"], ["nominal", "quantitative"], {})["error"]

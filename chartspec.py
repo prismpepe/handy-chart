@@ -124,6 +124,12 @@ KINDS = {
     "parallel": {"label": "平行座標", "wide": True, "heads": ["名前（1 列目）", "軸 "], "roles": [("c", "名前", 1, "cat"), ("v", "値", 1, "num"), ("s", "軸", 1, "cat")]},
     "bump": {"label": "バンプチャート", "wide": True, "heads": ["項目（1 列目）", "期間 "], "roles": [("c", "項目", 1, "cat"), ("v", "値", 1, "num"), ("s", "期間", 1, "cat")]},
     "calendar": {"label": "カレンダー", "roles": [("d", "日付", 1, "any"), ("v", "値", 0, "num")]},
+    "violin": {"label": "バイオリン図", "roles": [("c", "項目", 0, "cat"), ("v", "値", 1, "num")]},
+    "ridge": {"label": "リッジライン", "roles": [("c", "項目", 1, "cat"), ("v", "値", 1, "num")]},
+    "strip": {"label": "ストリップ", "roles": [("c", "項目", 0, "cat"), ("v", "値", 1, "num")]},
+    "band": {"label": "帯つき折れ線", "roles": [("x", "項目", 1, "any"), ("v", "値", 1, "num"), ("l", "下限", 1, "num"), ("h", "上限", 1, "num")]},
+    "splom": {"label": "散布図行列", "wide": True, "heads": ["名前（1 列目）", "列 "], "roles": [("c", "名前", 1, "cat"), ("v", "値", 1, "num"), ("s", "列", 1, "cat")]},
+    "mosaic": {"label": "モザイク図", "roles": [("c", "横の区分", 1, "cat"), ("s", "縦の区分", 1, "cat"), ("v", "値", 1, "num")]},
     "pareto": {"label": "パレート図", "roles": [("c", "項目", 1, "cat"), ("v", "件数", 1, "num")]},
     "pyramid": {"label": "人口ピラミッド", "roles": [("c", "区分", 1, "cat"), ("l", "左", 1, "num"), ("r", "右", 1, "num")]},
     "slope": {"label": "スロープチャート", "roles": [("c", "項目", 1, "cat"), ("a", "前", 1, "num"), ("b", "後", 1, "num")]},
@@ -149,6 +155,7 @@ DEFAULT_OPTS = {
     "calendar": {"agg": "sum", "yearrows": True},
     "radar": {"points": True},
     "pareto": {"ref80": True},
+    "violin": {}, "ridge": {}, "strip": {}, "band": {}, "splom": {}, "mosaic": {"labels": False},
     "pyramid": {"labels": False},
     "slope": {},
     "bullet": {"labels": True},
@@ -161,7 +168,7 @@ DEFAULT_OPTS = {
 }
 
 
-KEEP_SERIES_KINDS = ("combo", "parallel", "bump", "radar")        # 系列が 1 つでも、系列の名前を残す図
+KEEP_SERIES_KINDS = ("combo", "parallel", "bump", "radar", "splom")        # 系列が 1 つでも、系列の名前を残す図
 
 
 def _opt(opts, kind, key):
@@ -349,7 +356,13 @@ def _finish(kind, spec, opts):
         spec["spec"]["width"] = W
         spec["spec"]["height"] = int(spec.pop("_panel_height", H))
         return spec
-    spec["width"], spec["height"] = W, H
+    pw, ph = spec.pop("_panel_w", None), spec.pop("_panel_h", None)
+    if "vconcat" in spec:                             # 散布図行列: 幅・高さは、1 枚ごとの図に付けてある
+        return spec
+    spec["width"], spec["height"] = pw or W, ph or H
+    enc = spec.get("encoding") or {}
+    if "column" in enc or "row" in enc:               # 小分割（列・行）の図では、fit が使えない（図が広がってしまう）
+        spec["autosize"] = {"type": "pad"}
     spec = _apply_control(kind, spec, opts)
     spec = _apply_range(kind, spec, opts)
     spec = _apply_ref(kind, spec, opts)
@@ -403,7 +416,7 @@ def _wrap_facet(spec, opts):
 
 
 URL_RE = re.compile(r"^https?://[^\s]+$", re.I)
-NO_URL_KINDS = ("waterfall", "funnel", "radar", "pareto", "pyramid", "slope")         # 累計を先に計算する図は、URL のデータのままでは描けない
+NO_URL_KINDS = ("waterfall", "funnel", "radar", "pareto", "pyramid", "slope", "violin", "ridge", "splom", "mosaic")         # 累計を先に計算する図は、URL のデータのままでは描けない
 AGG_KINDS = ("bar", "line", "area", "combo", "pie", "polar", "heatmap")      # 集計（合計・平均など）できる図
 AGG_OPS = {"sum": "合計", "mean": "平均", "median": "中央値", "min": "最小", "max": "最大", "count": "件数"}
 # 日付のまとめ方: (ラベルの式, 並べ替え用の数の式)。日付は UTC で数える（日付だけの文字は UTC として読まれ、地域によって日がずれないように）
@@ -1241,7 +1254,147 @@ def _bullet(data, types, titles, used, opts, scheme):
     return {"transform": [{"calculate": "datum.t ? datum.v / datum.t : null", "as": "rate"}], "layer": layers}
 
 
-_BUILDERS = {"pareto": _pareto, "pyramid": _pyramid, "slope": _slope, "bullet": _bullet, "candle": _candle, "waterfall": _waterfall, "errorbar": _errorbar, "dumbbell": _dumbbell, "polar": _polar, "funnel": _funnel, "gantt": _gantt, "parallel": _parallel, "bump": _bump, "calendar": _calendar, "radar": _radar,
+def _density_t(groupby):
+    t = {"density": "v", "as": ["v", "density"], "steps": 80}
+    if groupby:
+        t["groupby"] = groupby
+    return t
+
+
+def _ncat(data, key="c"):
+    return len({d.get(key) for d in data}) or 1
+
+
+def _violin(data, types, titles, used, opts, scheme):
+    """バイオリン図: 分布の形（密度）を、左右対称の面で見る。"""
+    has_c = "c" in used
+    pw = max(80, int(_size(opts.get("width"), DEFAULT_WIDTH) / _ncat(data)) - 24)
+    enc = {"y": {"field": "v", "type": "quantitative", "title": titles["v"], "scale": {"zero": False}},
+           "x": {"field": "density", "type": "quantitative", "stack": "center", "impute": None, "title": None,
+                 "axis": {"labels": False, "values": [0], "grid": False, "ticks": False}}}
+    if has_c:
+        enc["column"] = {"field": "c", "type": "nominal", "title": titles["c"], "header": {"labelOrient": "bottom", "labelPadding": 6, "labelAngle": 0, "titleOrient": "bottom"}}
+        enc["color"] = _color("c", "nominal", titles["c"], scheme, legend=False)
+    return {"transform": [_density_t(["c"] if has_c else None)], "mark": {"type": "area", "orient": "horizontal", "opacity": 0.85},
+            "encoding": enc, "_panel_w": pw, "config": {"view": {"stroke": None}}}
+
+
+def _ridge(data, types, titles, used, opts, scheme):
+    """リッジライン: 項目ごとの分布を、縦に少し重ねて並べる。"""
+    n = _ncat(data)
+    ph = max(36, int(2 * _size(opts.get("height"), DEFAULT_HEIGHT) / (n + 1)))
+    return {"transform": [_density_t(["c"])], "mark": {"type": "area", "fillOpacity": 0.8, "stroke": "#fff", "strokeWidth": 1.2, "interpolate": "monotone"},
+            "encoding": {"x": {"field": "v", "type": "quantitative", "title": titles["v"], "scale": {"zero": False}},
+                         "y": {"field": "density", "type": "quantitative", "axis": None, "title": None},
+                         "row": {"field": "c", "type": "nominal", "title": None, "header": {"labelAngle": 0, "labelAlign": "left", "labelPadding": 6}},
+                         "color": _color("c", "nominal", titles["c"], scheme, legend=False)},
+            "_panel_h": ph, "spacing": -int(ph * 0.5), "config": {"view": {"stroke": None}}}
+
+
+def _strip(data, types, titles, used, opts, scheme):
+    """ストリップ: 1 件ずつの値を点で並べる（横にばらして、重なりを避ける）。項目ごとに、中央値の印も付ける。"""
+    y = {"field": "v", "type": "quantitative", "title": titles["v"], "scale": {"zero": False}}
+    jit = {"field": "jitter", "type": "quantitative", "scale": {"domain": [-1, 1]}}
+    pts = {"transform": [{"calculate": "random()*2-1", "as": "jitter"}], "mark": {"type": "circle", "size": 50, "opacity": 0.6}}
+    if "c" not in used:
+        pts["encoding"] = {"y": y, "x": {**jit, "axis": None}}
+        return {**pts, "config": {"view": {"stroke": None}}}
+    x = {"field": "c", "type": "nominal", "title": titles["c"], "axis": {"labelAngle": 0, "labelLimit": 160}}
+    pts["encoding"] = {"y": y, "x": x, "xOffset": jit, "color": _color("c", "nominal", titles["c"], scheme, legend=False)}
+    med = {"mark": {"type": "tick", "color": "#222", "thickness": 2.5, "size": 40}, "encoding": {"x": x, "y": {**y, "aggregate": "median"}}}
+    return {"layer": [pts, med]}
+
+
+def _band(data, types, titles, used, opts, scheme):
+    """帯つき折れ線: 値の線と、下限〜上限の帯（信頼区間・予測の幅など）。"""
+    xt = types["x"]
+    x = {"field": "x", "type": xt if xt != "nominal" else "ordinal", "title": titles["x"]}
+    if x["type"] == "ordinal":
+        x["axis"] = {"labelAngle": 0, "labelLimit": 160}
+        x["sort"] = None
+    y = {"field": "v", "type": "quantitative", "title": titles["v"], "scale": {"zero": False}}
+    tip = [{"field": "x", "type": x["type"], "title": titles["x"]}] + [{"field": k, "type": "quantitative", "title": titles[k]} for k in ("l", "v", "h")]
+    return {"layer": [
+        {"mark": {"type": "area", "opacity": 0.25, "color": "#4c78a8"}, "encoding": {"x": x, "y": {"field": "l", "type": "quantitative", "title": titles["v"], "scale": {"zero": False}}, "y2": {"field": "h"}}},
+        {"mark": {"type": "line", "point": True, "color": "#4c78a8", "tooltip": True}, "encoding": {"x": x, "y": y, "tooltip": tip}}]}
+
+
+def _splom(data, types, titles, used, opts, scheme):
+    """散布図行列: 数値の列どうしの散布図を、縦横に並べる（最大 6 列）。対角には、その列の分布（棒）を置く。
+    列の名前は日本語などを含むので、内部では f0, f1… の名前で持つ（Vega-Lite は、日本語の名前から内部名を作ると重複する）。"""
+    series = [n for _j, n in (opts.get("_series") or [])][:6]
+    n = len(series)
+    if n < 2:
+        raise ValueError("列は 2 つ以上必要です")
+    keys = {s: "f%d" % i for i, s in enumerate(series)}
+    rows, seen = {}, {}
+    for d in data:
+        s = d.get("s")
+        if s not in keys:
+            continue
+        i = seen.get(s, 0)
+        seen[s] = i + 1
+        rec = rows.setdefault((d["c"], i), {"c": d["c"]})
+        rec[keys[s]] = d["v"]
+    pw = max(90, min(230, int(_size(opts.get("width"), DEFAULT_WIDTH) / n) - 40))
+    q = lambda f, title: {"field": f, "type": "quantitative", "scale": {"zero": False}, "title": title}
+    grid = []
+    for r, ys in enumerate(series):
+        line = []
+        for c, xs in enumerate(series):
+            xt = xs if r == n - 1 else None            # 軸の題は、外側（下の行・左の列）にだけ付ける
+            yt = ys if c == 0 else None
+            if r == c:
+                unit = {"mark": {"type": "bar", "color": "#9aa5b1"},
+                        "encoding": {"x": {"field": keys[xs], "type": "quantitative", "bin": {"maxbins": 8}, "title": xt},
+                                     "y": {"aggregate": "count", "type": "quantitative", "title": yt or None, "axis": {"labels": False, "ticks": False}}}}
+            else:
+                unit = {"mark": {"type": "point", "filled": True, "size": 36, "opacity": 0.65},
+                        "encoding": {"x": q(keys[xs], xt), "y": q(keys[ys], yt), "tooltip": {"field": "c", "type": "nominal", "title": titles["c"]}}}
+            unit["width"] = unit["height"] = pw
+            line.append(unit)
+        grid.append({"hconcat": line})
+    return {"data": {"values": list(rows.values())}, "vconcat": grid}
+
+
+def _mosaic(data, types, titles, used, opts, scheme):
+    """モザイク図（マリメッコ）: 横幅が横の区分の合計、縦が縦の区分の割合。"""
+    cats, subs, cell = [], [], {}
+    for d in data:
+        if d["c"] not in cats:
+            cats.append(d["c"])
+        if d["s"] not in subs:
+            subs.append(d["s"])
+        cell[(d["c"], d["s"])] = cell.get((d["c"], d["s"]), 0) + d["v"]
+    tot = {c: sum(cell.get((c, s), 0) for s in subs) for c in cats}
+    gt = sum(tot.values()) or 1
+    vals, labels, x0 = [], [], 0.0
+    for c in cats:
+        x1 = x0 + tot[c] / gt
+        y0 = 0.0
+        for s in subs:
+            v = cell.get((c, s), 0)
+            if not v:
+                continue
+            y1 = y0 + v / (tot[c] or 1)
+            vals.append({"c": c, "s": s, "v": v, "x0": x0, "x1": x1, "y0": y0, "y1": y1, "xm": (x0 + x1) / 2, "ym": (y0 + y1) / 2,
+                         "pct": "%s%%" % _num_text(round(v / (tot[c] or 1) * 100, 1))})
+            y0 = y1
+        labels.append({"c": c, "xm": (x0 + x1) / 2, "lab": "%s（%s%%）" % (c, _num_text(round(tot[c] / gt * 100, 1)))})
+        x0 = x1
+    q = lambda f, **kw: {"field": f, "type": "quantitative", **kw}
+    tip = [{"field": "c", "type": "nominal", "title": titles["c"]}, {"field": "s", "type": "nominal", "title": titles["s"]}, q("v", title=titles["v"]), {"field": "pct", "type": "nominal", "title": "割合"}]
+    layers = [{"mark": {"type": "rect", "stroke": "#fff", "strokeWidth": 1.5, "tooltip": True},
+               "encoding": {"x": q("x0", axis=None, scale={"domain": [0, 1], "nice": False}), "x2": {"field": "x1"}, "y": q("y0", title="割合", axis={"format": "%"}, scale={"domain": [0, 1], "nice": False}), "y2": {"field": "y1"},
+                            "color": _color("s", "nominal", titles["s"], scheme), "tooltip": tip}}]
+    if _opt(opts, "mosaic", "labels"):
+        layers.append({"mark": {"type": "text", "fontSize": 11, "color": "#fff"}, "encoding": {"x": q("xm", axis=None), "y": q("ym"), "text": {"field": "pct", "type": "nominal"}}})
+    layers.append({"data": {"values": labels}, "mark": {"type": "text", "baseline": "bottom", "dy": -4, "fontSize": 11},
+                   "encoding": {"x": q("xm", axis=None, scale={"domain": [0, 1], "nice": False}), "y": {"datum": 1, "type": "quantitative"}, "text": {"field": "lab", "type": "nominal"}}})
+    return {"data": {"values": vals}, "layer": layers, "config": {"view": {"stroke": None}}}
+
+
+_BUILDERS = {"violin": _violin, "ridge": _ridge, "strip": _strip, "band": _band, "splom": _splom, "mosaic": _mosaic, "pareto": _pareto, "pyramid": _pyramid, "slope": _slope, "bullet": _bullet, "candle": _candle, "waterfall": _waterfall, "errorbar": _errorbar, "dumbbell": _dumbbell, "polar": _polar, "funnel": _funnel, "gantt": _gantt, "parallel": _parallel, "bump": _bump, "calendar": _calendar, "radar": _radar,
              "bar": _bar, "combo": _combo, "line": _line, "area": _area, "scatter": _scatter, "pie": _pie,
              "histogram": _histogram, "boxplot": _boxplot, "heatmap": _heatmap}
 
@@ -1261,6 +1414,12 @@ SAMPLES = {
     "parallel": (["名前", "価格", "性能", "軽さ", "電池", "デザイン"], [["A 機", "80", "70", "60", "90", "50"], ["B 機", "120", "95", "40", "60", "80"], ["C 機", "60", "50", "85", "75", "65"], ["D 機", "100", "85", "70", "50", "95"]]),
     "bump": (["チーム", "第 1 節", "第 2 節", "第 3 節", "第 4 節", "第 5 節"], [["赤", "30", "25", "35", "20", "40"], ["青", "28", "30", "22", "32", "30"], ["緑", "20", "33", "30", "35", "28"], ["黄", "15", "18", "26", "22", "35"]]),
     "calendar": (["日付", "件数"], [["2026-01-%02d" % d, str((d * 7) % 5 + 1)] for d in range(1, 29)] + [["2026-02-%02d" % d, str((d * 3) % 6)] for d in range(1, 29)]),
+    "violin": (["クラス", "点数"], [[c, str(v)] for c, vs in (("A", (52, 58, 61, 63, 65, 66, 68, 70, 72, 74, 78, 85)), ("B", (35, 40, 44, 50, 52, 58, 63, 70, 74, 80, 84, 90)), ("C", (60, 62, 64, 65, 66, 67, 68, 69, 70, 72, 75, 77))) for v in vs]),
+    "ridge": (["月", "気温"], [[c, str(v)] for c, vs in (("1月", (-2, 0, 1, 2, 3, 4, 5, 6, 8)), ("4月", (8, 10, 12, 13, 14, 15, 17, 19, 21)), ("7月", (22, 24, 26, 27, 28, 29, 30, 32, 35)), ("10月", (10, 12, 14, 15, 16, 18, 19, 21, 23))) for v in vs]),
+    "strip": (["クラス", "点数"], [[c, str(v)] for c, vs in (("A", (55, 62, 70, 74, 78, 85, 90)), ("B", (40, 58, 65, 68, 72, 75, 95)), ("C", (60, 64, 66, 70, 71, 73, 76))) for v in vs]),
+    "band": (["月", "予測", "下限", "上限"], [["1月", "100", "90", "110"], ["2月", "108", "94", "122"], ["3月", "115", "97", "133"], ["4月", "126", "102", "150"], ["5月", "133", "104", "162"], ["6月", "145", "109", "181"]]),
+    "splom": (["名前", "身長", "体重", "足の大きさ", "年齢"], [["A", "150", "48", "23.0", "20"], ["B", "158", "52", "24.0", "34"], ["C", "163", "58", "24.5", "28"], ["D", "170", "66", "26.0", "41"], ["E", "175", "72", "26.5", "25"], ["F", "180", "78", "27.5", "38"], ["G", "155", "50", "23.5", "31"], ["H", "168", "63", "25.5", "45"]]),
+    "mosaic": (["地域", "商品", "売上"], [["東", "A", "40"], ["東", "B", "30"], ["東", "C", "10"], ["西", "A", "20"], ["西", "B", "35"], ["西", "C", "25"], ["南", "A", "10"], ["南", "B", "15"], ["南", "C", "25"]]),
     "pareto": (["不具合の原因", "件数"], [["寸法ずれ", "48"], ["傷", "27"], ["色むら", "12"], ["欠け", "8"], ["汚れ", "5"], ["その他", "3"]]),
     "pyramid": (["年代", "男", "女"], [["70 歳以上", "180", "240"], ["60 代", "210", "230"], ["50 代", "260", "265"], ["40 代", "300", "290"], ["30 代", "270", "260"], ["20 代", "240", "235"], ["10 代", "200", "190"]]),
     "slope": (["商品", "昨年", "今年"], [["A", "40", "55"], ["B", "62", "58"], ["C", "30", "30"], ["D", "75", "90"], ["E", "50", "35"]]),
