@@ -793,9 +793,12 @@ def _scatter(data, types, titles, used, opts, scheme):
     trend = _opt(opts, "scatter", "trend")
     if trend not in ("linear", "loess", "poly"):
         return points
-    reg = {"regression": "y", "on": "x", "method": trend}
-    if trend == "poly":
-        reg["order"] = 2
+    if trend == "loess":          # なめらかな曲線は、regression の方式ではなく、別の変換（loess）
+        reg = {"loess": "y", "on": "x"}
+    else:
+        reg = {"regression": "y", "on": "x", "method": trend}
+        if trend == "poly":
+            reg["order"] = 2
     if "s" in used and enc["color"]["type"] == "nominal":
         reg["groupby"] = ["s"]
     line_enc = {"x": enc["x"], "y": enc["y"]}

@@ -457,3 +457,12 @@ def test_lollipop_stream_cumulative_control_bin2d():
     assert "UCL" in _flat(ctl) and "LCL" in _flat(ctl)
     sc = C.build("scatter", ["x", "y"], [["1", "2"], ["2", "3"], ["3", "5"]], {"bin2d": 5})["spec"]
     assert sc["mark"]["type"] == "rect"
+
+
+def test_scatter_loess_uses_loess_transform():
+    """regression の method に loess は無い（Vega-Lite が仕様を読めず、描かれなかった）。"""
+    sp = C.build("scatter", ["x", "y"], [["1", "2"], ["2", "3"], ["3", "5"], ["4", "4"]], {"trend": "loess"})["spec"]
+    tr = sp["layer"][1]["transform"][0]
+    assert "loess" in tr and "regression" not in tr
+    sp = C.build("scatter", ["x", "y"], [["1", "2"], ["2", "3"], ["3", "5"]], {"trend": "poly"})["spec"]
+    assert sp["layer"][1]["transform"][0]["method"] == "poly"

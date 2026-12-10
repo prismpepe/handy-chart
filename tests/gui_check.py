@@ -183,6 +183,9 @@ def drive():
     tab('scatter'); time.sleep(.5)
     js("var o = document.getElementById('opt_trend'); o.value = 'linear'; o.dispatchEvent(new Event('change')); null"); time.sleep(1.2)
     check("散布図に、近似線（直線）を重ねられる", [js("JSON.parse(document.getElementById('code').value).layer[1].transform[0].method"), drawn()], ['linear', True])
+    for tr in ('loess', 'poly'):
+        js("var o = document.getElementById('opt_trend'); o.value = '%s'; o.dispatchEvent(new Event('change')); null" % tr); time.sleep(1.2)
+        check("散布図に、近似線（%s）を重ねて、描ける" % tr, [drawn(), js("document.getElementById('perr').textContent"), js("document.querySelectorAll('#chart svg .mark-line path').length > 0")], [True, '', True])
     js("var o = document.getElementById('opt_trend'); o.value = 'none'; o.dispatchEvent(new Event('change')); null"); time.sleep(.5)
     # 小分割（系列ごとに小さな図）と、年ごとに段を分けるカレンダー
     tab('bar'); time.sleep(.5)
