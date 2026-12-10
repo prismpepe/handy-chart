@@ -53,6 +53,9 @@ def drawn(n=1):
     return wait("document.querySelectorAll('#chart svg').length >= 1 && !document.getElementById('perr').textContent", 20)
 
 
+KINDS_ALL = ('bar', 'combo', 'line', 'area', 'scatter', 'pie', 'histogram', 'boxplot', 'heatmap', 'candle', 'waterfall', 'errorbar', 'dumbbell', 'polar', 'funnel', 'gantt', 'parallel', 'bump', 'calendar', 'radar', 'pareto', 'pyramid', 'slope', 'bullet', 'violin', 'ridge', 'strip', 'band', 'splom', 'mosaic')
+
+
 def drive():
     time.sleep(4)
     check("起動すると、棒グラフのサンプルが描かれる", drawn(), True)
@@ -63,6 +66,13 @@ def drive():
         err = js("document.getElementById('perr').textContent")
         check("%s: サンプルが描かれる（エラー無し）" % k, [ok, err], [True, ''])
         check("%s: 仕様の JSON が出る" % k, js("JSON.parse(document.getElementById('code').value).$schema.indexOf('vega-lite') > 0"), True)
+    for k in KINDS_ALL:
+        if k in ('splom', 'violin', 'ridge'):
+            continue
+        tab(k); time.sleep(.5)
+        js("var o = document.getElementById('opt_width'); o.value = '900'; o.dispatchEvent(new Event('input')); var q = document.getElementById('opt_height'); q.value = '500'; q.dispatchEvent(new Event('input')); null"); time.sleep(.9)
+        check("%s: 幅・高さを変えると、コードにも、画面の図にも反映される" % k, js("(() => { const c = JSON.parse(document.getElementById('code').value); const s = document.querySelector('#chart svg'); return [c.width + 'x' + c.height, Math.round(s.getBoundingClientRect().width) + 'x' + Math.round(s.getBoundingClientRect().height)].join('|'); })()"), '900x500|900x500')
+        js("document.getElementById('sizeReset').click(); null"); time.sleep(.3)
     tab('splom'); time.sleep(.8)
     check("散布図行列: 高さの欄は無い（効かないので）。幅は有る", js("[!!document.getElementById('opt_height'), !!document.getElementById('opt_width')]"), [False, True])
     tab('bar'); time.sleep(.5)
