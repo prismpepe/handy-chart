@@ -63,6 +63,8 @@ def drive():
         err = js("document.getElementById('perr').textContent")
         check("%s: サンプルが描かれる（エラー無し）" % k, [ok, err], [True, ''])
         check("%s: 仕様の JSON が出る" % k, js("JSON.parse(document.getElementById('code').value).$schema.indexOf('vega-lite') > 0"), True)
+    tab('splom'); time.sleep(.8)
+    check("散布図行列: 高さの欄は無い（効かないので）。幅は有る", js("[!!document.getElementById('opt_height'), !!document.getElementById('opt_width')]"), [False, True])
     tab('bar'); time.sleep(.5)
     # 設定が効く
     js("var o = document.getElementById('opt_orient'); o.value = 'h'; o.dispatchEvent(new Event('change')); null"); time.sleep(.8)
@@ -122,12 +124,13 @@ def drive():
     wait("window.__h !== null", 15)
     h = js("window.__h")
     check("自動の高さの入れ物に貼っても、高さが決まっていて伸びない", [h[0] == h[1], 300 < h[0] < 600], [True, True])
+    check("幅・高さの欄には、既定の値（640・380）が入っている（空欄から増減して、最小値へ飛ばない）", js("document.getElementById('opt_width').value + '|' + document.getElementById('opt_height').value"), '640|380')
     js("var o = document.getElementById('opt_width'); o.value = '900'; o.dispatchEvent(new Event('input')); null"); time.sleep(1)
     check("幅の設定が、コードに反映される", js("JSON.parse(document.getElementById('code').value).width"), 900)
     js("var o = document.getElementById('opt_height'); o.value = '500'; o.dispatchEvent(new Event('input')); null"); time.sleep(.8)
     check("幅・高さを変えられる", js("(() => { const c = JSON.parse(document.getElementById('code').value); return c.width + 'x' + c.height; })()"), '900x500')
     js("document.getElementById('sizeReset').click(); null"); time.sleep(.8)
-    check("「既定の大きさに戻す」で、640 × 380 に戻り、入力欄も空になる", js("(() => { const c = JSON.parse(document.getElementById('code').value); return [c.width + 'x' + c.height, document.getElementById('opt_width').value + document.getElementById('opt_height').value].join('|'); })()"), '640x380|')
+    check("「既定の大きさに戻す」で、640 × 380 に戻り、入力欄も既定の値になる", js("(() => { const c = JSON.parse(document.getElementById('code').value); return [c.width + 'x' + c.height, document.getElementById('opt_width').value + document.getElementById('opt_height').value].join('|'); })()"), '640x380|640380')
     # コード欄との境界をドラッグして高さを変える
     h0 = js("Math.round(document.getElementById('code').getBoundingClientRect().height)")
     js("(() => { const sp = document.getElementById('vsplit'), y = sp.getBoundingClientRect().top; sp.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, pointerId: 1})); sp.dispatchEvent(new PointerEvent('pointermove', {bubbles: true, pointerId: 1, clientY: y - 100})); sp.dispatchEvent(new PointerEvent('pointerup', {bubbles: true, pointerId: 1})); })(); null"); time.sleep(.4)

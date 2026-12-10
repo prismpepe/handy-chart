@@ -192,6 +192,7 @@ function logMsg(m) {         // 本体に渡す（本体の準備前なら、た
 }
 window.addEventListener('error', e => logMsg('エラー: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')'));
 window.addEventListener('unhandledrejection', e => logMsg('未処理の失敗: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
+const sizeDefault = k => (k === 'width' ? 640 : 380);     // 空欄から増減すると、最小値（100）へ飛ぶので、欄には、既定の値を入れておく
 const MIN_ROWS = 8, SPARE_ROWS = 3, DEFAULT_W = 640, DEFAULT_H = 380;       // 図の既定の大きさ（chartspec.py と同じ）
 const THEMES = [['', '既定'], ['excel', 'Excel'], ['ggplot2', 'ggplot2'], ['quartz', 'Quartz'], ['vox', 'Vox'], ['fivethirtyeight', 'FiveThirtyEight'], ['latimes', 'LA Times'],
   ['urbaninstitute', 'Urban Institute'], ['googlecharts', 'Google Charts'], ['powerbi', 'Power BI'], ['carbonwhite', 'Carbon（白）'], ['dark', 'ダーク']];
@@ -756,7 +757,7 @@ function renderOpts() {
   if (cur().source && kind === 'scatter') srcDefs.push({ k: 'bin', label: '階級数', tip: '色の数値を、階級に分けます（階級数）', type: 'num' });
   if (cur().source && kind === 'bar') srcDefs.push({ k: 'bin', label: '階級数', tip: '横軸の数値を、階級に分けます（階級数）', type: 'num' });
   const facetDefs = ['bar', 'line', 'area', 'scatter'].includes(kind) ? [{ k: 'facet', label: '系列（色分け）ごとに小さな図に分ける', type: 'check' }] : [];
-  const defs = srcDefs.concat(OPT_DEFS[kind]).concat(facetDefs).concat(rangeDefs).concat(refDefs).concat([{ k: 'title', label: '表題', type: 'text' }, { k: 'fontsize', label: '軸の文字', type: 'fs', pair: 1 }, { k: 'legendsize', label: '凡例の文字', type: 'fs', pair: 1 }, { k: 'width', label: '幅', type: 'size', pair: 2 }, { k: 'height', label: '高さ', type: 'size', pair: 2 }]), o = cur().opts, box = $('opts');
+  const defs = srcDefs.concat(OPT_DEFS[kind]).concat(facetDefs).concat(rangeDefs).concat(refDefs).concat([{ k: 'title', label: '表題', type: 'text' }, { k: 'fontsize', label: '軸の文字', type: 'fs', pair: 1 }, { k: 'legendsize', label: '凡例の文字', type: 'fs', pair: 1 }, { k: 'width', label: '幅', type: 'size', pair: 2 }, { k: 'height', label: '高さ', type: 'size', pair: 2 }].filter(d => !(kind === 'splom' && d.k === 'height'))), o = cur().opts, box = $('opts');
   box.innerHTML = '';
   let pairId = 0;
   const checksBox = document.createElement('div'); checksBox.className = 'checks'; box.appendChild(checksBox);
@@ -767,9 +768,9 @@ function renderOpts() {
     let c;
     if (d.type === 'select') { c = document.createElement('select'); d.choices.forEach(([v, t]) => { const op = document.createElement('option'); op.value = v; op.textContent = t; c.appendChild(op); }); c.value = o[d.k] === undefined ? d.choices[0][0] : o[d.k]; }
     else if (d.type === 'check') { c = document.createElement('input'); c.type = 'checkbox'; c.checked = !!o[d.k]; }
-    else { c = document.createElement('input'); c.type = d.type === 'number' || d.type === 'size' || d.type === 'num' || d.type === 'fs' ? 'number' : 'text'; c.value = o[d.k] === undefined ? (d.type === 'fs' ? 10 : '') : o[d.k]; if (d.type === 'number') { c.min = 2; c.max = 100; } else if (d.type === 'fs') { c.min = 6; c.max = 48; c.step = 1; c.placeholder = '10'; c.title = (d.k === 'legendsize' ? '凡例の文字の大きさ' : '軸・表題・図の中の文字（値の表示など）の大きさ') + '（px。既定は 10。10 のままなら、指定なしと同じです）'; } else if (d.type === 'num') { c.step = 'any'; c.placeholder = '任意'; } else if (d.type === 'size') { c.min = 100; c.max = 4000; c.step = 10; c.placeholder = '640'.replace('640', d.k === 'width' ? '640' : '380'); c.title = (d.k === 'width' ? '幅' : '高さ') + '（px）。コードに書き込む図の大きさ。Markdown に貼ったときも、この大きさで表示されます'; } else c.placeholder = '任意'; }
+    else { c = document.createElement('input'); c.type = d.type === 'number' || d.type === 'size' || d.type === 'num' || d.type === 'fs' ? 'number' : 'text'; c.value = o[d.k] === undefined ? (d.type === 'fs' ? 10 : d.type === 'size' ? sizeDefault(d.k) : '') : o[d.k]; if (d.type === 'number') { c.min = 2; c.max = 100; } else if (d.type === 'fs') { c.min = 6; c.max = 48; c.step = 1; c.placeholder = '10'; c.title = (d.k === 'legendsize' ? '凡例の文字の大きさ' : '軸・表題・図の中の文字（値の表示など）の大きさ') + '（px。既定は 10。10 のままなら、指定なしと同じです）'; } else if (d.type === 'num') { c.step = 'any'; c.placeholder = '任意'; } else if (d.type === 'size') { c.min = 100; c.max = 4000; c.step = 10; c.placeholder = '640'.replace('640', d.k === 'width' ? '640' : '380'); c.title = (d.k === 'width' ? '幅' : '高さ') + '（px）。コードに書き込む図の大きさ。Markdown に貼ったときも、この大きさで表示されます'; } else c.placeholder = '任意'; }
     c.id = 'opt_' + d.k;
-    c.addEventListener(['text', 'number', 'size', 'num', 'fs'].includes(d.type) ? 'input' : 'change', () => { o[d.k] = d.type === 'check' ? c.checked : (['number', 'size', 'num', 'fs'].includes(d.type) ? (c.value === '' || (d.type === 'fs' && +c.value === 10) ? undefined : +c.value) : c.value); refresh(); });
+    c.addEventListener(['text', 'number', 'size', 'num', 'fs'].includes(d.type) ? 'input' : 'change', () => { o[d.k] = d.type === 'check' ? c.checked : (['number', 'size', 'num', 'fs'].includes(d.type) ? (c.value === '' || (d.type === 'fs' && +c.value === 10) || (d.type === 'size' && +c.value === sizeDefault(d.k)) ? undefined : +c.value) : c.value); refresh(); });
     if (d.type === 'check') { l.appendChild(c); l.appendChild(k); } else { l.appendChild(k); l.appendChild(c); }
     if (d.type === 'check') { if (d.label.length > 11) l.classList.add('wide'); checksBox.appendChild(l); }     // 短いチェックは 2 列、長い説明は 1 行を使う
     else {
@@ -781,7 +782,7 @@ function renderOpts() {
   if (!checksBox.children.length) checksBox.remove();
   const r = document.createElement('button'); r.id = 'sizeReset'; r.textContent = '既定の大きさに戻す（' + DEFAULT_W + ' × ' + DEFAULT_H + '）';
   r.title = '幅・高さの指定を消して、既定の大きさに戻します'; r.style.marginTop = '4px';
-  r.onclick = () => { delete o.width; delete o.height; $('opt_width').value = ''; $('opt_height').value = ''; refresh(); status('図の大きさを、既定（' + DEFAULT_W + ' × ' + DEFAULT_H + '）に戻しました', 3000); };
+  r.onclick = () => { delete o.width; delete o.height; $('opt_width').value = DEFAULT_W; if ($('opt_height')) $('opt_height').value = DEFAULT_H; refresh(); status('図の大きさを、既定（' + DEFAULT_W + ' × ' + DEFAULT_H + '）に戻しました', 3000); };
   box.appendChild(r);
   seriesSig = null; renderSeriesTypes();
 }
