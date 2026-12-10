@@ -757,7 +757,7 @@ function renderOpts() {
   if (cur().source && kind === 'scatter') srcDefs.push({ k: 'bin', label: '階級数', tip: '色の数値を、階級に分けます（階級数）', type: 'num' });
   if (cur().source && kind === 'bar') srcDefs.push({ k: 'bin', label: '階級数', tip: '横軸の数値を、階級に分けます（階級数）', type: 'num' });
   const facetDefs = ['bar', 'line', 'area', 'scatter'].includes(kind) ? [{ k: 'facet', label: '系列（色分け）ごとに小さな図に分ける', type: 'check' }] : [];
-  const fluidDefs = KINDS[kind].fluid_ok === false ? [] : [{ k: 'fluid', label: '横幅を可変にする（貼り先の幅いっぱい）', type: 'check' }];
+  const fluidDefs = KINDS[kind].fluid_ok === false ? [] : [{ k: 'fluid', label: ['pie', 'polar', 'radar', 'slope'].includes(kind) ? '横幅を可変にする（Editor/Viewer のみ対応）' : '横幅を可変にする（貼り先の幅いっぱい）', type: 'check', tip: ['pie', 'polar', 'radar', 'slope'].includes(kind) ? '貼り先の幅いっぱいに、縦横比を保って広げます。縦横比のヒントを読むのは、Handy Markdown Editor / Viewer だけです。ほかのツールでは、図が潰れたり、中央に寄ったりします（外して、固定の大きさで貼ってください）。' : '貼り先の幅いっぱいに広げます。' }];
   const defs = srcDefs.concat(OPT_DEFS[kind]).concat(facetDefs).concat(rangeDefs).concat(refDefs).concat(fluidDefs).concat([{ k: 'title', label: '表題', type: 'text' }, { k: 'fontsize', label: '軸の文字', type: 'fs', pair: 1 }, { k: 'legendsize', label: '凡例の文字', type: 'fs', pair: 1 }, { k: 'width', label: '幅', type: 'size', pair: 2 }, { k: 'height', label: '高さ', type: 'size', pair: 2 }].filter(d => !(kind === 'splom' && d.k === 'height'))), o = cur().opts, box = $('opts');
   box.innerHTML = '';
   let pairId = 0;
