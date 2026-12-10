@@ -73,6 +73,15 @@ def drive():
         js("var o = document.getElementById('opt_width'); o.value = '900'; o.dispatchEvent(new Event('input')); var q = document.getElementById('opt_height'); q.value = '500'; q.dispatchEvent(new Event('input')); null"); time.sleep(.9)
         check("%s: 幅・高さを変えると、コードにも、画面の図にも反映される" % k, js("(() => { const c = JSON.parse(document.getElementById('code').value); const s = document.querySelector('#chart svg'); return [c.width + 'x' + c.height, Math.round(s.getBoundingClientRect().width) + 'x' + Math.round(s.getBoundingClientRect().height)].join('|'); })()"), '900x500|900x500')
         js("document.getElementById('sizeReset').click(); null"); time.sleep(.3)
+    for k in KINDS_ALL:
+        tab(k); time.sleep(.5)
+        if not js("!!document.getElementById('opt_fluid')"):
+            continue
+        js("var o = document.getElementById('opt_fluid'); o.checked = true; o.dispatchEvent(new Event('change')); null"); time.sleep(.9)
+        ext = js("(() => { const s = document.querySelector('#chart svg'), r = s.getBoundingClientRect(); let lo = 1e9, hi = -1e9; s.querySelectorAll('.mark-rect path, .mark-arc path, .mark-symbol path, .mark-line path, .mark-area path, .mark-rule line, .mark-rect rect, .mark-bar path').forEach(e => { const b = e.getBoundingClientRect(); if (b.width + b.height > 0) { lo = Math.min(lo, b.left); hi = Math.max(hi, b.right); } }); return Math.round((hi - lo)) + '/' + Math.round(r.width); })()")
+        a_, b_ = [int(x) for x in ext.split("/")]
+        check("%s: 横幅を可変にすると、図が枠の幅いっぱいに広がる" % k, a_ >= 0.6 * b_, True)
+        js("document.getElementById('sizeReset').click(); null"); time.sleep(.3)
     tab('bar'); time.sleep(.5)
     js("var o = document.getElementById('opt_fluid'); o.checked = true; o.dispatchEvent(new Event('change')); null"); time.sleep(1)
     check("横幅を可変にすると、コードの width が container になり、高さは数のまま。幅の欄は使えない", js("(() => { const c = JSON.parse(document.getElementById('code').value); return [c.width, c.height, document.getElementById('opt_width').disabled].join('|'); })()"), 'container|380|true')
