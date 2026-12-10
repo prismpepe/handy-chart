@@ -757,7 +757,10 @@ function renderOpts() {
   if (cur().source && kind === 'scatter') srcDefs.push({ k: 'bin', label: '階級数', tip: '色の数値を、階級に分けます（階級数）', type: 'num' });
   if (cur().source && kind === 'bar') srcDefs.push({ k: 'bin', label: '階級数', tip: '横軸の数値を、階級に分けます（階級数）', type: 'num' });
   const facetDefs = ['bar', 'line', 'area', 'scatter'].includes(kind) ? [{ k: 'facet', label: '系列（色分け）ごとに小さな図に分ける', type: 'check' }] : [];
-  const fluidDefs = KINDS[kind].fluid_ok === false ? [] : [{ k: 'fluid', label: ['pie', 'polar', 'radar', 'slope'].includes(kind) ? '横幅を可変にする（Editor/Viewer のみ対応）' : '横幅を可変にする（貼り先の幅いっぱい）', type: 'check', tip: ['pie', 'polar', 'radar', 'slope'].includes(kind) ? '貼り先の幅いっぱいに、縦横比を保って広げます。縦横比のヒントを読むのは、Handy Markdown Editor / Viewer だけです。ほかのツールでは、図が潰れたり、中央に寄ったりします（外して、固定の大きさで貼ってください）。' : '貼り先の幅いっぱいに広げます。' }];
+  const fh = KINDS[kind].fluid_hint;       // aspect: 縦横比のヒント、panel: 1 枚の幅のヒント。どちらも、読むのは Handy Markdown Editor / Viewer だけ
+  const fluidDefs = KINDS[kind].fluid_ok === false ? [] : [{ k: 'fluid', label: fh ? '横幅を可変にする（Editor/Viewer のみ対応）' : '横幅を可変にする（貼り先の幅いっぱい）', type: 'check',
+    tip: fh === 'aspect' ? '貼り先の幅いっぱいに、縦横比を保って広げます。縦横比のヒントを読むのは、Handy Markdown Editor / Viewer だけです。ほかのツールでは、図が潰れたり、中央に寄ったりします（外して、固定の大きさで貼ってください）。'
+      : fh === 'panel' ? '貼り先の幅いっぱいに、1 枚ずつの図の幅を決めて広げます。そのヒントを読むのは、Handy Markdown Editor / Viewer だけです。ほかのツールでは、固定の大きさのままで描かれます。' : '貼り先の幅いっぱいに広げます。' }];
   const defs = srcDefs.concat(OPT_DEFS[kind]).concat(facetDefs).concat(rangeDefs).concat(refDefs).concat(fluidDefs).concat([{ k: 'title', label: '表題', type: 'text' }, { k: 'fontsize', label: '軸の文字', type: 'fs', pair: 1 }, { k: 'legendsize', label: '凡例の文字', type: 'fs', pair: 1 }, { k: 'width', label: '幅', type: 'size', pair: 2 }, { k: 'height', label: '高さ', type: 'size', pair: 2 }].filter(d => !(kind === 'splom' && d.k === 'height'))), o = cur().opts, box = $('opts');
   box.innerHTML = '';
   let pairId = 0;
@@ -869,6 +872,25 @@ function hasLegend(n) {
 }
 function showLegendOpt(on) { const el = $('opt_legendsize'); if (el) { el.closest('label').style.visibility = on ? '' : 'hidden'; el.disabled = !on; } }
 function clearChart(msg) { if (view) { view.finalize(); view = null; } lastSpec = null; $('chart').innerHTML = ''; $('perr').textContent = ''; $('empty').style.display = ''; $('empty').textContent = msg; setSave(false); }
+// 小分割・格子の図の幅のヒント（usermeta.fluidPanels = {cols, min}）: 1 枚の幅を、枠の幅から決める。
+// 描いた図の幅を測り、枠にちょうど収まるよう、1 回だけ直す（軸・見出し・すき間の幅を、前もって知らなくてよい）
+function withPanelWidth(spec, w) {
+  const s = Object.assign({}, spec);
+  if (Array.isArray(spec.concat)) s.concat = spec.concat.map(u => Object.assign({}, u, { width: w, height: w }));
+  else s.width = w;
+  return s;
+}
+async function embedFluid(el, spec, opts) {
+  const fp = spec.usermeta && spec.usermeta.fluidPanels, cw = el.clientWidth;
+  if (!fp || !(cw > 0)) return await vegaEmbed(el, spec, opts);
+  const cols = Math.max(1, fp.cols | 0), min = fp.min || 80;
+  const w0 = Math.max(min, Math.floor(cw / cols) - 50);
+  let r = await vegaEmbed(el, withPanelWidth(spec, w0), opts);
+  const sw = el.querySelector('svg').getBoundingClientRect().width;
+  const w1 = Math.max(min, Math.floor(w0 + (cw - sw) / cols));
+  if (Math.abs(w1 - w0) >= 2) { r.finalize(); r = await vegaEmbed(el, withPanelWidth(spec, w1), opts); }
+  return r;
+}
 async function render(spec, my, fit) {      // fit: 画面では、枠いっぱいに描く（コードの大きさは、そのまま。Markdown 用）
   $('empty').style.display = 'none'; $('perr').textContent = '';
   try {
@@ -876,7 +898,7 @@ async function render(spec, my, fit) {      // fit: 画面では、枠いっぱ�
     let shown = spec;          // 画面も、コードの指定どおりに描く（固定は数の大きさ、可変は横幅いっぱい）
     const ar = spec.usermeta && spec.usermeta.aspectRatio;       // 縦横比のヒント: 枠の幅から高さを決める（円形の図が、ゆがまないように）
     if (ar && spec.width === 'container') { const w = $('chart').clientWidth; if (w > 0) shown = Object.assign({}, spec, { height: Math.max(100, Math.round(w / ar)) }); }
-    const r = await vegaEmbed('#chart', shown, { actions: false, renderer: 'svg', mode: 'vega-lite' });
+    const r = await embedFluid($('chart'), shown, { actions: false, renderer: 'svg', mode: 'vega-lite' });
     if (my !== undefined && my !== seq) { r.view.finalize(); return; }
     view = r.view; lastSpec = spec; setSave(true);
   } catch (e) { lastSpec = null; setSave(false); $('perr').textContent = '描画できませんでした: ' + (e.message || e); }

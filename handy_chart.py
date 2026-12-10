@@ -17,7 +17,7 @@ import chartspec as C
 import winplace
 
 APP_NAME = "Handy Chart"
-APP_VERSION = "0.2.0"
+APP_VERSION = "0.3.0"
 APP_TITLE = "%s v%s" % (APP_NAME, APP_VERSION)
 APP_DIR = "HandyChart"
 REPO_URL = "https://github.com/prismpepe/handy-chart"
@@ -67,7 +67,7 @@ def kinds_info():
              "roles": [{"key": r[0], "label": r[1], "required": bool(r[2]), "type": r[3]} for r in roles_of(d)],
              # URL のデータは、生データ（1 行に 1 件）を前提に、役割ごとに列を選ぶ。集計できる図の印も添える
              "url_roles": [{"key": r[0], "label": r[1], "required": bool(r[2]), "type": r[3]} for r in d["roles"]],
-             "url_ok": k not in C.NO_URL_KINDS, "agg_ok": k in C.AGG_KINDS, "fluid_ok": k not in C.NO_FLUID_KINDS,
+             "url_ok": k not in C.NO_URL_KINDS, "agg_ok": k in C.AGG_KINDS, "fluid_ok": k not in C.NO_FLUID_KINDS, "fluid_hint": "aspect" if k in C.ASPECT_KINDS else ("panel" if k in C.PANEL_KINDS else ""),
              "opts": C.DEFAULT_OPTS[k]} for k, d in C.KINDS.items()]
 
 

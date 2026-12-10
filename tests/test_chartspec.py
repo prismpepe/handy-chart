@@ -519,6 +519,10 @@ def test_fluid_width_keeps_numeric_height():
         n, r = C.SAMPLES[k]
         sp = C.build(k, n, r, {"fluid": True, "width": 800, "height": 400})["spec"]
         assert sp["width"] == "container" and sp["usermeta"]["aspectRatio"] == 2 and sp["height"] == 400, k
-    for k in C.NO_FLUID_KINDS:                    # 小分割や格子の図は、可変にしない
+    for k, cols in (("violin", None), ("ridge", 1), ("splom", None)):     # 小分割や格子の図は、幅を数のままにして、1 枚の幅のヒントを付ける
         n, r = C.SAMPLES[k]
-        assert C.build(k, n, r, {"fluid": True})["spec"].get("width") != "container", k
+        sp = C.build(k, n, r, {"fluid": True})["spec"]
+        assert sp.get("width") != "container" and "usermeta" in sp and sp["usermeta"]["fluidPanels"]["cols"] >= 1, k
+        if cols:
+            assert sp["usermeta"]["fluidPanels"]["cols"] == cols, k
+        assert "usermeta" not in C.build(k, n, r, {})["spec"], k          # 可変にしなければ、ヒントは付かない

@@ -357,13 +357,19 @@ def _finish(kind, spec, opts):
         spec["spec"]["height"] = int(spec.pop("_panel_height", H))
         return spec
     pw, ph = spec.pop("_panel_w", None), spec.pop("_panel_h", None)
+    cols = spec.pop("_cols", 1)
+    panels = bool(opts.get("fluid")) and kind in PANEL_KINDS
     if "concat" in spec:                              # 散布図行列: 幅・高さは、1 枚ごとの図に付けてある
+        if panels:                                    # 1 枚の幅は、描く側が、枠の幅から決める（ヒントを知らない所では、数のまま）
+            spec["usermeta"] = {"fluidPanels": {"cols": spec["columns"], "min": 90}}
         return spec
     spec["width"], spec["height"] = pw or W, ph or H
     enc = spec.get("encoding") or {}
     if "column" in enc or "row" in enc:               # 小分割（列・行）の図では、fit が使えない（図が広がってしまう）
         spec["autosize"] = {"type": "pad"}
-    if opts.get("fluid") and kind not in NO_FLUID_KINDS and not pw and not (opts.get("facet") and kind in FACET_KINDS):
+    if panels:                                        # 小分割の図（バイオリン・リッジライン）: 幅は数のまま。1 枚の幅を、描く側が決める
+        spec["usermeta"] = {"fluidPanels": {"cols": cols, "min": 80}}
+    elif opts.get("fluid") and kind not in NO_FLUID_KINDS and not pw and not (opts.get("facet") and kind in FACET_KINDS):
         if kind in ASPECT_KINDS:                      # 縦横比のヒント。描く側が、枠の幅から高さを決める（ヒントを知らない所では、数の高さで描く）
             spec["usermeta"] = {"aspectRatio": round(W / H, 4)}
         spec["width"] = "container"                   # 横幅だけ可変（貼り先の幅いっぱい）。高さは数のまま（高さが内容で決まる場所で、伸び続けないように）
@@ -617,7 +623,8 @@ def _apply_ref(kind, spec, opts):
 
 
 ASPECT_KINDS = ("pie", "polar", "radar", "slope")        # 円形などの図: 幅いっぱいにするときは、縦横比を保つ（描く側が、幅から高さを決める）
-NO_FLUID_KINDS = ("violin", "ridge", "splom")        # 円形の図・小分割や格子の図は、横幅を可変にできない（広げても大きくならない／はみ出す）
+PANEL_KINDS = ("violin", "ridge", "splom")             # 小分割・格子の図: 幅いっぱいにするときは、1 枚の幅を描く側が決める（usermeta.fluidPanels）
+NO_FLUID_KINDS = ()        # 円形の図・小分割や格子の図は、横幅を可変にできない（広げても大きくならない／はみ出す）
 RANGE_KINDS = ("scatter", "bar", "line", "area", "combo")
 
 
@@ -1282,7 +1289,7 @@ def _violin(data, types, titles, used, opts, scheme):
         enc["column"] = {"field": "c", "type": "nominal", "title": titles["c"], "header": {"labelOrient": "bottom", "labelPadding": 6, "labelAngle": 0, "titleOrient": "bottom"}}
         enc["color"] = _color("c", "nominal", titles["c"], scheme, legend=False)
     return {"transform": [_density_t(["c"] if has_c else None)], "mark": {"type": "area", "orient": "horizontal", "opacity": 0.85},
-            "encoding": enc, "_panel_w": pw, "config": {"view": {"stroke": None}}}
+            "encoding": enc, "_panel_w": pw, "_cols": _ncat(data) if has_c else 1, "config": {"view": {"stroke": None}}}
 
 
 def _ridge(data, types, titles, used, opts, scheme):

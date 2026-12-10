@@ -75,7 +75,7 @@ def drive():
         js("document.getElementById('sizeReset').click(); null"); time.sleep(.3)
     for k in KINDS_ALL:
         tab(k); time.sleep(.5)
-        if not js("!!document.getElementById('opt_fluid')"):
+        if k in ('splom', 'violin', 'ridge') or not js("!!document.getElementById('opt_fluid')"):
             continue
         js("var o = document.getElementById('opt_fluid'); o.checked = true; o.dispatchEvent(new Event('change')); null"); time.sleep(.9)
         ext = js("(() => { const s = document.querySelector('#chart svg'), r = s.getBoundingClientRect(); let lo = 1e9, hi = -1e9; s.querySelectorAll('.mark-rect path, .mark-arc path, .mark-symbol path, .mark-line path, .mark-area path, .mark-rule line, .mark-rect rect, .mark-bar path').forEach(e => { const b = e.getBoundingClientRect(); if (b.width + b.height > 0) { lo = Math.min(lo, b.left); hi = Math.max(hi, b.right); } }); return Math.round((hi - lo)) + '/' + Math.round(r.width); })()")
@@ -86,6 +86,12 @@ def drive():
         tab(k); time.sleep(.6)
         js("var o = document.getElementById('opt_fluid'); o.checked = true; o.dispatchEvent(new Event('change')); null"); time.sleep(1.0)
         check("%s: 横幅を可変にすると、枠の幅いっぱいに広がり、縦横比（640:380）を保つ" % k, js("(() => { const r = document.querySelector('#chart svg').getBoundingClientRect(), c = document.getElementById('chart').clientWidth; return Math.abs(r.width - c) < 6 && Math.abs(r.width / r.height - 640 / 380) < 0.05; })()"), True)
+        js("document.getElementById('sizeReset').click(); null"); time.sleep(.3)
+    for k in ('violin', 'ridge', 'splom'):
+        tab(k); time.sleep(.6)
+        js("var o = document.getElementById('opt_fluid'); o.checked = true; o.dispatchEvent(new Event('change')); null"); time.sleep(1.6)
+        check("%s: 横幅を可変にすると、1 枚の幅が決まり、図が枠の幅いっぱいに広がる（はみ出さない）" % k, js("(() => { const r = document.querySelector('#chart svg').getBoundingClientRect(), e = document.getElementById('chart'); return Math.abs(r.width - e.clientWidth) < 8 && e.scrollWidth <= e.clientWidth + 2; })()"), True)
+        check("%s: コードの幅は数のままで、ヒント（fluidPanels）が付く" % k, js("(() => { const c = JSON.parse(document.getElementById('code').value); return typeof c.width !== 'string' && !!(c.usermeta && c.usermeta.fluidPanels); })()"), True)
         js("document.getElementById('sizeReset').click(); null"); time.sleep(.3)
     tab('bar'); time.sleep(.5)
     js("var o = document.getElementById('opt_fluid'); o.checked = true; o.dispatchEvent(new Event('change')); null"); time.sleep(1)
