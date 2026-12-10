@@ -8,7 +8,7 @@ Python と pywebview で作り、描画は Microsoft Edge の WebView2 と、同
 
 ## 主な機能
 
-- **20 種類のグラフ**: 棒・棒＋折れ線・折れ線・面・円・散布図・ヒストグラム・箱ひげ図・誤差棒・ヒートマップ・ダンベル・バンプチャート・レーダー・平行座標・極座標・ウォーターフォール・ファネル・ガント・カレンダー・ローソク足。目的別の 5 つのカテゴリーに分かれ、「図を探す」で名前から探せます。
+- **24 種類のグラフ**: 棒・棒＋折れ線・折れ線・面・円・散布図・ヒストグラム・箱ひげ図・誤差棒・ヒートマップ・ダンベル・バンプチャート・パレート図・人口ピラミッド・スロープチャート・バレットチャート・レーダー・平行座標・極座標・ウォーターフォール・ファネル・ガント・カレンダー・ローソク足。目的別の 5 つのカテゴリーに分かれ、「図を探す」で名前から探せます。
 - **表で入力**: グラフの種類ごとに、専用の表で入力します。棒・折れ線・面の表は、Handy Diagram の XY チャートと同じ「項目｜系列 1｜系列 2｜…」です。Excel の表を、そのまま貼れます。
 - **CSV・JSON を使う**: ファイル（UTF-8 / Excel の CSV・TSV・JSON）を選ぶか、ドロップすると、列を選んで取り込めます。**ネット上の CSV・JSON は、URL のまま図のデータにできます**（コードの `data` に `url` が入ります）。月ごとの平均・階級別の件数などの集計も、Vega-Lite の変換で描きます。
 - **設定**: 基準線・上位 N 件・系列ごとの小分割・近似線・軸と凡例の文字の大きさ・表題・図の大きさ・テーマ（配色・書体）。
@@ -52,6 +52,11 @@ Python と pywebview で作り、描画は Microsoft Edge の WebView2 と、同
 <td align="center"><a href="docs/images/HandyChart-bump.png"><img src="docs/images/HandyChart-bump.png" width="230" alt="バンプチャート"></a><br>バンプチャート</td>
 <td align="center"><a href="docs/images/HandyChart-calendar.png"><img src="docs/images/HandyChart-calendar.png" width="230" alt="カレンダー"></a><br>カレンダー</td>
 <td align="center"><a href="docs/images/HandyChart-radar.png"><img src="docs/images/HandyChart-radar.png" width="230" alt="レーダー"></a><br>レーダー</td>
+<tr>
+<td align="center"><a href="docs/images/HandyChart-pareto.png"><img src="docs/images/HandyChart-pareto.png" width="230" alt="パレート図"></a><br>パレート図</td>
+<td align="center"><a href="docs/images/HandyChart-pyramid.png"><img src="docs/images/HandyChart-pyramid.png" width="230" alt="人口ピラミッド"></a><br>人口ピラミッド</td>
+<td align="center"><a href="docs/images/HandyChart-slope.png"><img src="docs/images/HandyChart-slope.png" width="230" alt="スロープチャート"></a><br>スロープチャート</td>
+<td align="center"><a href="docs/images/HandyChart-bullet.png"><img src="docs/images/HandyChart-bullet.png" width="230" alt="バレットチャート"></a><br>バレットチャート</td>
 </tr>
 </table>
 

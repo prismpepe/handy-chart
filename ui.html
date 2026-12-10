@@ -199,12 +199,16 @@ let KINDS = {}, SAMPLES = {}, kind = 'bar', view = null, lastSpec = null, kindSh
 const store = {};             // 図の種類ごとの入力: {txt, hasHeader, opts}
 const undoStacks = {};        // 図の種類ごとの「元に戻す」「やり直す」（表の中身の文字を、そのまま積む）
 const OPT_DEFS = {
-  bar: [{ k: 'orient', label: '向き', type: 'select', choices: [['v', '縦'], ['h', '横']] }, { k: 'stack', label: '系列が複数', type: 'select', choices: [['zero', '積み上げ'], ['group', '横に並べる'], ['normalize', '100% 積み上げ']] },
+  bar: [{ k: 'orient', label: '向き', type: 'select', choices: [['v', '縦'], ['h', '横']] }, { k: 'shape', label: '形', type: 'select', choices: [['bar', '棒'], ['lollipop', '線と点（ロリポップ）']] }, { k: 'stack', label: '系列が複数', type: 'select', choices: [['zero', '積み上げ'], ['group', '横に並べる'], ['normalize', '100% 積み上げ']] },
         { k: 'sort', label: '並び順', type: 'select', choices: [['none', '入力のまま'], ['desc', '値の大きい順'], ['asc', '値の小さい順']] }, { k: 'labels', label: '値を表示', type: 'check' }, { k: 'top', label: '上位の件数', tip: '上位の項目だけを出します（件数。0 または空欄なら、すべて）', type: 'num' }],
   combo: [{ k: 'stack', label: '棒が複数', type: 'select', choices: [['group', '横に並べる'], ['zero', '積み上げ']] }, { k: 'dual', label: '線を右の軸にする', type: 'check' }],
-  line: [{ k: 'points', label: '点を表示', type: 'check' }, { k: 'smooth', label: 'なめらかな線', type: 'check' }, { k: 'step', label: '階段状の線', type: 'check' }, { k: 'labels', label: '値を表示', type: 'check' }],
-  area: [{ k: 'stack', label: '系列が複数', type: 'select', choices: [['zero', '積み上げ'], ['normalize', '100% 積み上げ'], ['none', '重ねる']] }],
-  scatter: [{ k: 'trend', label: '近似線', type: 'select', choices: [['none', 'なし'], ['linear', '直線'], ['loess', 'なめらかな曲線'], ['poly', '2 次曲線']] }],
+  line: [{ k: 'points', label: '点を表示', type: 'check' }, { k: 'smooth', label: 'なめらかな線', type: 'check' }, { k: 'step', label: '階段状の線', type: 'check' }, { k: 'labels', label: '値を表示', type: 'check' }, { k: 'cumulative', label: '累積で表す', type: 'check' }, { k: 'control', label: '管理線（平均と ±3σ）', type: 'check' }],
+  area: [{ k: 'stack', label: '系列が複数', type: 'select', choices: [['zero', '積み上げ'], ['normalize', '100% 積み上げ'], ['center', '中央に積む（ストリーム）'], ['none', '重ねる']] }, { k: 'cumulative', label: '累積で表す', type: 'check' }],
+  scatter: [{ k: 'trend', label: '近似線', type: 'select', choices: [['none', 'なし'], ['linear', '直線'], ['loess', 'なめらかな曲線'], ['poly', '2 次曲線']] }, { k: 'bin2d', label: 'マス目に数える', type: 'number' }],
+  pareto: [{ k: 'ref80', label: '80% の線を引く', type: 'check' }],
+  pyramid: [{ k: 'labels', label: '値を表示', type: 'check' }],
+  slope: [],
+  bullet: [{ k: 'labels', label: '達成率を表示', type: 'check' }],
   pie: [{ k: 'donut', label: 'ドーナツ型', type: 'check' }, { k: 'labels', label: '項目名を表示', type: 'check' }],
   histogram: [{ k: 'bins', label: '最大階級数', type: 'number' }],
   boxplot: [{ k: 'points', label: '個々の点も重ねる', type: 'check' }],
@@ -223,6 +227,10 @@ const OPT_DEFS = {
 };
 const HINTS = {
   bar: '項目ごとの値を、棒で比べます。系列の列（2 列目から、何列でも）があると、色分けして積み上げ（または並べ）ます。Handy Diagram の XY チャートと同じ表です。',
+  pareto: '項目ごとの件数を、大きい順の棒で見せ、累積の比率を線（右の軸）で重ねます。上位の少数が全体の大半を占めるかを見るのに使います。点線は 80% です。',
+  pyramid: '区分ごとの 2 つの値（男女など）を、左右に向かい合う棒で比べます。左の値の列と、右の値の列を指定します。',
+  slope: '項目ごとの、前と後の 2 時点の値を、線で結びます。増えた線は青、減った線は赤で、両端に名前と値を出します。',
+  bullet: '項目ごとの実績（棒）を、目標（赤い目印）と比べます。上限の列があれば、背景の帯にします。',
   funnel: '段階ごとの人数を、上から順に、先細りの帯で見ます。右に、人数と、最初の段階に対する割合を出します。',
   gantt: 'タスクごとの開始〜終了を、横の棒で見ます。開始・終了は日付（または数）です。担当の列があれば、色分けします。',
   parallel: '名前（1 列目）ごとに、軸（2 列目から）の値を線で結んで見ます。軸ごとに、最小〜最大が同じ高さになるよう揃えて表示します。',
@@ -667,15 +675,15 @@ async function loadVega() {
 const KIND_GROUPS = [
   ['基本', ['bar', 'combo', 'line', 'area', 'pie']],
   ['分布・関係', ['scatter', 'histogram', 'boxplot', 'errorbar', 'heatmap']],
-  ['比較・順位', ['dumbbell', 'bump', 'radar', 'parallel', 'polar']],
-  ['流れ・構成', ['waterfall', 'funnel']],
+  ['比較・順位', ['dumbbell', 'slope', 'bullet', 'pyramid', 'bump', 'radar', 'parallel', 'polar']],
+  ['流れ・構成', ['waterfall', 'funnel', 'pareto']],
   ['日付・時間', ['gantt', 'calendar', 'candle']],
 ];
 // 探すときの別名（図の名前とは別の呼び方）
 const KIND_ALIASES = {
   bar: '棒グラフ 縦棒', line: '推移', area: 'エリア', combo: '複合 2軸', scatter: '散布 バブル 相関', pie: '円グラフ ドーナツ 割合 構成比', histogram: '度数分布',
   boxplot: '箱ひげ 四分位', heatmap: 'ヒート', candle: '株価 ローソク', waterfall: '増減 滝', errorbar: '誤差 信頼区間', dumbbell: '比較 前後', polar: '鶏頭 ローズ 放射',
-  funnel: '漏斗 コンバージョン', gantt: '工程表 スケジュール 日程', parallel: '多変量', bump: '順位 ランキング', calendar: '日付 ヒートマップ', radar: 'レーダー スパイダー クモの巣',
+  funnel: '漏斗 コンバージョン', gantt: '工程表 スケジュール 日程', parallel: '多変量', bump: '順位 ランキング', calendar: '日付 ヒートマップ', radar: 'レーダー スパイダー クモの巣', pareto: 'QC 不具合 ABC 累積比率 80', pyramid: '人口 男女 左右 年齢', slope: '前後 変化 2時点', bullet: '目標 達成 実績 KPI',
 };
 let activeGroup = '';
 const lastInGroup = {};        // カテゴリーごとに、最後に開いた図

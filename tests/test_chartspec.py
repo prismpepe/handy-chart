@@ -405,3 +405,55 @@ def test_applog_never_raises(tmp_path):
         applog.log("x")
     finally:
         applog.configure(*old)
+
+
+# ---- v0.2.0: 新しい図と設定
+def _flat(spec):
+    return str(spec)
+
+
+def test_all_samples_build_with_new_kinds():
+    for k in ("pareto", "pyramid", "slope", "bullet"):
+        n, r = C.SAMPLES[k]
+        res = C.build(k, n, r, {})
+        assert res["spec"] and not res["error"], k
+
+
+def test_pareto_sorted_with_cumulative():
+    res = C.build("pareto", ["原因", "件数"], [["a", "10"], ["b", "50"], ["c", "40"]], {})
+    vals = res["spec"]["data"]["values"]
+    assert [v["c"] for v in vals] == ["b", "c", "a"]
+    assert vals[-1]["cum"] == 1.0 and vals[0]["cum"] == 0.5
+
+
+def test_pyramid_left_is_negative():
+    res = C.build("pyramid", ["年代", "男", "女"], [["10代", "5", "6"]], {})
+    vs = res["spec"]["data"]["values"]
+    assert {v["s"]: v["v"] for v in vs} == {"男": -5, "女": 6}
+
+
+def test_slope_direction():
+    res = C.build("slope", ["商品", "前", "後"], [["A", "1", "2"], ["B", "2", "1"]], {})
+    assert {v["dir"] for v in res["spec"]["data"]["values"]} == {"増加", "減少"}
+
+
+def test_bullet_rate_and_range():
+    res = C.build("bullet", ["指標", "実績", "目標", "上限"], [["x", "5", "4", "10"]], {})
+    assert "rate" in _flat(res["spec"]) and len(res["spec"]["layer"]) == 4
+
+
+def test_new_kinds_not_url():
+    for k in ("pareto", "pyramid", "slope"):
+        assert C.build_url(k, "https://example.com/a.csv", ["a", "b"], ["nominal", "quantitative"], {})["error"]
+
+
+def test_lollipop_stream_cumulative_control_bin2d():
+    names, rows = ["月", "v"], [["1", "3"], ["2", "5"], ["3", "4"], ["4", "30"]]
+    assert "rule" in _flat(C.build("bar", names, rows, {"shape": "lollipop"})["spec"])
+    assert "center" in _flat(C.build("area", names, rows, {"stack": "center"})["spec"])
+    cum = C.build("line", names, rows, {"cumulative": True})["spec"]["data"]["values"]
+    assert [d["v"] for d in cum] == [3, 8, 12, 42]
+    ctl = C.build("line", names, rows, {"control": True})["spec"]
+    assert "UCL" in _flat(ctl) and "LCL" in _flat(ctl)
+    sc = C.build("scatter", ["x", "y"], [["1", "2"], ["2", "3"], ["3", "5"]], {"bin2d": 5})["spec"]
+    assert sc["mark"]["type"] == "rect"

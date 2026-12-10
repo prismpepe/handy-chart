@@ -124,15 +124,19 @@ KINDS = {
     "parallel": {"label": "平行座標", "wide": True, "heads": ["名前（1 列目）", "軸 "], "roles": [("c", "名前", 1, "cat"), ("v", "値", 1, "num"), ("s", "軸", 1, "cat")]},
     "bump": {"label": "バンプチャート", "wide": True, "heads": ["項目（1 列目）", "期間 "], "roles": [("c", "項目", 1, "cat"), ("v", "値", 1, "num"), ("s", "期間", 1, "cat")]},
     "calendar": {"label": "カレンダー", "roles": [("d", "日付", 1, "any"), ("v", "値", 0, "num")]},
+    "pareto": {"label": "パレート図", "roles": [("c", "項目", 1, "cat"), ("v", "件数", 1, "num")]},
+    "pyramid": {"label": "人口ピラミッド", "roles": [("c", "区分", 1, "cat"), ("l", "左", 1, "num"), ("r", "右", 1, "num")]},
+    "slope": {"label": "スロープチャート", "roles": [("c", "項目", 1, "cat"), ("a", "前", 1, "num"), ("b", "後", 1, "num")]},
+    "bullet": {"label": "バレットチャート", "roles": [("c", "項目", 1, "cat"), ("v", "実績", 1, "num"), ("t", "目標", 1, "num"), ("m", "上限", 0, "num")]},
     "radar": {"label": "レーダー", "wide": True, "heads": ["名前（1 列目）", "軸 "], "roles": [("c", "名前", 1, "cat"), ("v", "値", 1, "num"), ("s", "軸", 1, "cat")]},
 }
 
 SCHEMES = ["tableau10", "category10", "set2", "pastel1", "dark2", "blues", "greens", "oranges", "reds", "viridis", "plasma", "turbo"]
 
 DEFAULT_OPTS = {
-    "bar": {"orient": "v", "stack": "zero", "sort": "none", "labels": False, "top": None},
-    "line": {"points": True, "smooth": False, "step": False, "labels": False},
-    "area": {"stack": "zero"},
+    "bar": {"orient": "v", "stack": "zero", "sort": "none", "labels": False, "top": None, "shape": "bar"},
+    "line": {"points": True, "smooth": False, "step": False, "labels": False, "cumulative": False, "control": False},
+    "area": {"stack": "zero", "cumulative": False},
     "candle": {},
     "waterfall": {"labels": True},
     "errorbar": {"mark": "bar"},
@@ -144,6 +148,10 @@ DEFAULT_OPTS = {
     "bump": {},
     "calendar": {"agg": "sum", "yearrows": True},
     "radar": {"points": True},
+    "pareto": {"ref80": True},
+    "pyramid": {"labels": False},
+    "slope": {},
+    "bullet": {"labels": True},
     "combo": {"stack": "group", "dual": False, "marks": []},
     "scatter": {"trend": "none"},
     "pie": {"donut": False, "labels": True},
@@ -342,6 +350,7 @@ def _finish(kind, spec, opts):
         spec["spec"]["height"] = int(spec.pop("_panel_height", H))
         return spec
     spec["width"], spec["height"] = W, H
+    spec = _apply_control(kind, spec, opts)
     spec = _apply_ref(kind, spec, opts)
     if opts.get("facet") and kind in FACET_KINDS:
         spec = _wrap_facet(spec, opts)
@@ -393,7 +402,7 @@ def _wrap_facet(spec, opts):
 
 
 URL_RE = re.compile(r"^https?://[^\s]+$", re.I)
-NO_URL_KINDS = ("waterfall", "funnel", "radar")         # 累計を先に計算する図は、URL のデータのままでは描けない
+NO_URL_KINDS = ("waterfall", "funnel", "radar", "pareto", "pyramid", "slope")         # 累計を先に計算する図は、URL のデータのままでは描けない
 AGG_KINDS = ("bar", "line", "area", "combo", "pie", "polar", "heatmap")      # 集計（合計・平均など）できる図
 AGG_OPS = {"sum": "合計", "mean": "平均", "median": "中央値", "min": "最小", "max": "最大", "count": "件数"}
 # 日付のまとめ方: (ラベルの式, 並べ替え用の数の式)。日付は UTC で数える（日付だけの文字は UTC として読まれ、地域によって日がずれないように）
@@ -589,6 +598,29 @@ def _apply_ref(kind, spec, opts):
     return spec
 
 
+def _apply_control(kind, spec, opts):
+    """管理図の線: 折れ線に、平均（実線）と ±3σ（点線）を引き、外れた点を赤にする。"""
+    c = opts.get("_control")
+    if kind != "line" or not c:
+        return spec
+    m, ucl, lcl = c
+    if "layer" not in spec:
+        spec["layer"] = [{k: spec.pop(k) for k in ("mark", "encoding", "transform") if k in spec}]
+    enc0 = spec["layer"][0]["encoding"]
+    xy = {"x": enc0["x"], "y": {k: v for k, v in enc0["y"].items() if k in ("field", "type")}}
+    fmt = lambda v: _num_text(round(v, 2))
+    for name, v, dash, color in (("CL", m, None, "#6c7a89"), ("UCL", ucl, [6, 4], "#d62728"), ("LCL", lcl, [6, 4], "#d62728")):
+        rule = {"type": "rule", "color": color, "strokeWidth": 1.5}
+        if dash:
+            rule["strokeDash"] = dash
+        spec["layer"].append({"mark": rule, "encoding": {"y": {"datum": v, "type": "quantitative"}}})
+        spec["layer"].append({"mark": {"type": "text", "align": "right", "baseline": "bottom", "dy": -3, "color": color, "fontSize": 11},
+                              "encoding": {"y": {"datum": v, "type": "quantitative"}, "x": {"value": spec["width"]}, "text": {"value": "%s %s" % (name, fmt(v))}}})
+    spec["layer"].append({"mark": {"type": "point", "filled": True, "size": 90, "color": "#d62728", "opacity": 1},
+                          "transform": [{"filter": "datum.v > %r || datum.v < %r" % (ucl, lcl)}], "encoding": xy})
+    return spec
+
+
 def _size(v, default):
     """図の幅・高さ（画素）。100〜4000 の数だけ受け付け、それ以外は既定。"""
     try:
@@ -655,6 +687,18 @@ def _bar(data, types, titles, used, opts, scheme):
     elif scheme:
         enc["color"] = _color("c", "nominal", titles["c"], scheme, legend=False)
     layer = [{"mark": {"type": "bar", "tooltip": True}, "encoding": enc}]
+    if _opt(opts, "bar", "shape") == "lollipop":          # 棒の代わりに、線と点（積み上げは、できないので、系列は横に並べる）
+        enc = {k: v for k, v in enc.items()}
+        vkey = "y" if not horiz else "x"
+        enc[vkey] = {**val, "stack": None}
+        if has_s and stack != "group":
+            enc["xOffset" if not horiz else "yOffset"] = {"field": "s"}
+        stem = {**{k: v for k, v in enc.items() if k != "color"}, ("y2" if not horiz else "x2"): {"datum": 0}}
+        if has_s:
+            stem["color"] = enc["color"]
+        layer = [{"mark": {"type": "rule", "strokeWidth": 2, "tooltip": True}, "encoding": stem},
+                 {"mark": {"type": "point", "filled": True, "size": 90, "opacity": 1, "tooltip": True}, "encoding": enc}]
+        stack = "group"
     if _opt(opts, "bar", "labels"):
         t_enc = {k: v for k, v in enc.items() if k in ("x", "y", "xOffset", "yOffset")}
         t_enc["text"] = {"field": "v", "type": "quantitative"}
@@ -679,15 +723,37 @@ def _line(data, types, titles, used, opts, scheme, area=False):
     if "s" in used:
         enc["color"] = _color("s", "nominal", titles["s"], scheme)
     mark = {"type": kind, "tooltip": True}
+    transform = []
+    if _opt(opts, kind, "cumulative"):                       # 累積（系列ごとに、上から順に足していく）
+        y["title"] = "累積 " + titles["v"]
+        if data:
+            run = {}
+            for d in data:
+                k = d.get("s")
+                run[k] = run.get(k, 0) + d["v"]
+                d["v"] = round(run[k], 10)
+        else:                                                 # URL のデータは、x の順に足す
+            transform.append({"window": [{"op": "sum", "field": "v", "as": "v"}], "sort": [{"field": "x"}], "groupby": ["s"] if "s" in used else [],
+                              "frame": [None, 0]})
+    if not area and data and _opt(opts, "line", "control") and not _opt(opts, "line", "cumulative"):
+        vs = [d["v"] for d in data]
+        m = sum(vs) / len(vs)
+        sd = (sum((v - m) ** 2 for v in vs) / (len(vs) - 1)) ** 0.5 if len(vs) > 1 else 0
+        opts["_control"] = (m, m + 3 * sd, m - 3 * sd)
     if area:
         stack = _opt(opts, "area", "stack")
-        if stack == "normalize":
+        if stack == "center":                                 # ストリームグラフ（中央を基準に、上下へ積む）
+            y["stack"] = "center"
+            y["axis"] = None
+            mark["line"] = False
+        elif stack == "normalize":
             y["stack"] = "normalize"
             y["axis"] = {"format": "%"}
         elif stack == "none":
             y["stack"] = None
             mark["opacity"] = 0.5
-        mark["line"] = True
+        if stack != "center":
+            mark["line"] = True
     else:
         if _opt(opts, "line", "points"):
             mark["point"] = True
@@ -698,6 +764,8 @@ def _line(data, types, titles, used, opts, scheme, area=False):
         if _opt(opts, "line", "labels"):
             return {"layer": [{"mark": mark, "encoding": enc},
                               {"mark": {"type": "text", "dy": -9, "fontSize": 11}, "encoding": {**enc, "text": {"field": "v", "type": "quantitative"}}}]}
+    if transform:
+        return {"mark": mark, "encoding": enc, "transform": transform}
     return {"mark": mark, "encoding": enc}
 
 
@@ -706,6 +774,12 @@ def _area(data, types, titles, used, opts, scheme):
 
 
 def _scatter(data, types, titles, used, opts, scheme):
+    nb = _bin_count({"bin": opts.get("bin2d")})
+    if nb >= 2:                    # 点を、四角いマスに分けて、数える（点が重なって見えないときに）
+        return {"mark": {"type": "rect", "tooltip": True},
+                "encoding": {"x": {"field": "x", "type": "quantitative", "bin": {"maxbins": nb}, "title": titles["x"]},
+                             "y": {"field": "y", "type": "quantitative", "bin": {"maxbins": nb}, "title": titles["y"]},
+                             "color": {"aggregate": "count", "type": "quantitative", "title": "件数", "scale": {"scheme": scheme or "blues"}}}}
     enc = {"x": {"field": "x", "type": "quantitative", "title": titles["x"], "scale": {"zero": False}},
            "y": {"field": "y", "type": "quantitative", "title": titles["y"], "scale": {"zero": False}}}
     if "s" in used:
@@ -1041,7 +1115,87 @@ def _radar(data, types, titles, used, opts, scheme):
     return {"layer": layers, "config": {"view": {"stroke": None}}}
 
 
-_BUILDERS = {"candle": _candle, "waterfall": _waterfall, "errorbar": _errorbar, "dumbbell": _dumbbell, "polar": _polar, "funnel": _funnel, "gantt": _gantt, "parallel": _parallel, "bump": _bump, "calendar": _calendar, "radar": _radar,
+def _pareto(data, types, titles, used, opts, scheme):
+    """件数の大きい順の棒と、累積比率の線（右の軸、0〜100%）。左の軸の最大を合計にそろえるので、線の終わりが棒の合計の高さと重なる。"""
+    tot = {}
+    for d in data:
+        tot[d["c"]] = tot.get(d["c"], 0) + d["v"]
+    items = sorted(tot.items(), key=lambda kv: -kv[1])
+    total = sum(v for _c, v in items) or 1
+    run, vals = 0, []
+    for i, (c, v) in enumerate(items):
+        run += v
+        vals.append({"c": c, "v": v, "cum": round(run / total, 4), "i": i})
+    x = {"field": "c", "type": "ordinal", "title": titles["c"], "sort": {"field": "i", "op": "min"}, "axis": {"labelAngle": 0, "labelLimit": 160}}
+    bars = {"mark": {"type": "bar", "tooltip": True, "color": "#4c78a8"},
+            "encoding": {"x": x, "y": {"field": "v", "type": "quantitative", "title": titles["v"], "scale": {"domain": [0, total]}}}}
+    cum = {"field": "cum", "type": "quantitative", "title": "累積比率", "scale": {"domain": [0, 1]}, "axis": {"format": "%", "orient": "right"}}
+    line = {"mark": {"type": "line", "point": True, "tooltip": True, "color": "#e45756"}, "encoding": {"x": x, "y": cum}}
+    right = [line]
+    if _opt(opts, "pareto", "ref80"):
+        right.append({"mark": {"type": "rule", "strokeDash": [4, 4], "color": "#999"}, "encoding": {"y": {"datum": 0.8, "type": "quantitative"}}})
+    return {"data": {"values": vals}, "layer": [bars, {"layer": right}], "resolve": {"scale": {"y": "independent"}}}
+
+
+def _pyramid(data, types, titles, used, opts, scheme):
+    """左右に向かい合う棒（人口ピラミッド）。左の値は負にして描き、軸の数は絶対値で出す。"""
+    l, r = titles["l"], titles["r"]
+    vals, m = [], 0
+    for i, d in enumerate(data):
+        lv, rv = d.get("l", 0), d.get("r", 0)
+        m = max(m, lv, rv)
+        vals.append({"c": d["c"], "i": i, "s": l, "v": -lv, "a": lv})
+        vals.append({"c": d["c"], "i": i, "s": r, "v": rv, "a": rv})
+    m = m or 1
+    y = {"field": "c", "type": "ordinal", "title": titles["c"], "sort": {"field": "i", "op": "min"}, "axis": {"labelLimit": 160}}
+    x = {"field": "v", "type": "quantitative", "title": "%s ← → %s" % (l, r), "scale": {"domain": [-m, m], "nice": True}, "axis": {"labelExpr": "abs(datum.value)"}}
+    color = {"field": "s", "type": "nominal", "title": None, "scale": {"domain": [l, r], "range": ["#4c78a8", "#e45756"]}}
+    layers = [{"mark": {"type": "bar", "tooltip": True}, "encoding": {"y": y, "x": x, "color": color,
+                                                                       "tooltip": [{"field": "c", "type": "nominal", "title": titles["c"]}, {"field": "s", "type": "nominal", "title": "側"}, {"field": "a", "type": "quantitative", "title": "値"}]}}]
+    if _opt(opts, "pyramid", "labels"):
+        layers.append({"mark": {"type": "text", "fontSize": 11, "align": {"expr": "datum.v < 0 ? 'right' : 'left'"}, "dx": {"expr": "datum.v < 0 ? -4 : 4"}},
+                       "encoding": {"y": y, "x": {"field": "v", "type": "quantitative"}, "text": {"field": "a", "type": "quantitative"}}})
+    return {"data": {"values": vals}, "layer": layers}
+
+
+def _slope(data, types, titles, used, opts, scheme):
+    """2 時点の値を結ぶ線（スロープチャート）。増えた線・減った線で色を分け、両端に名前と値を書く。"""
+    a, b = titles["a"], titles["b"]
+    vals = []
+    for d in data:
+        dr = "増加" if d["b"] > d["a"] else ("減少" if d["b"] < d["a"] else "変化なし")
+        vals.append({"c": d["c"], "t": a, "v": d["a"], "dir": dr, "lab": "%s %s" % (d["c"], _num_text(d["a"]))})
+        vals.append({"c": d["c"], "t": b, "v": d["b"], "dir": dr, "lab": "%s %s" % (_num_text(d["b"]), d["c"])})
+    x = {"field": "t", "type": "ordinal", "title": None, "sort": [a, b], "axis": {"labelAngle": 0, "orient": "top"}, "scale": {"padding": 1.2}}
+    y = {"field": "v", "type": "quantitative", "title": None, "scale": {"zero": False}, "axis": None}
+    color = {"field": "dir", "type": "nominal", "title": "変化", "scale": {"domain": ["増加", "減少", "変化なし"], "range": ["#1f6feb", "#d9534f", "#9aa5b1"]}}
+    return {"data": {"values": vals}, "layer": [
+        {"mark": {"type": "line", "strokeWidth": 2, "tooltip": True}, "encoding": {"x": x, "y": y, "color": color, "detail": {"field": "c", "type": "nominal"}}},
+        {"mark": {"type": "point", "filled": True, "size": 70, "opacity": 1}, "encoding": {"x": x, "y": y, "color": color}},
+        {"transform": [{"filter": {"field": "t", "equal": a}}], "mark": {"type": "text", "align": "right", "dx": -8, "fontSize": 11},
+         "encoding": {"x": x, "y": y, "text": {"field": "lab", "type": "nominal"}, "color": color}},
+        {"transform": [{"filter": {"field": "t", "equal": b}}], "mark": {"type": "text", "align": "left", "dx": 8, "fontSize": 11},
+         "encoding": {"x": x, "y": y, "text": {"field": "lab", "type": "nominal"}, "color": color}}]}
+
+
+def _bullet(data, types, titles, used, opts, scheme):
+    """バレットチャート: 上限（背景の帯）・実績（棒）・目標（赤い目印）。"""
+    ycat = {"field": "c", "type": "nominal", "title": None, "sort": None, "axis": {"labelLimit": 160}}
+    xt = lambda f: {"field": f, "type": "quantitative", "title": titles["v"], "axis": {"grid": False}}
+    tip = [{"field": "c", "type": "nominal", "title": titles["c"]}, {"field": "v", "type": "quantitative", "title": titles["v"]},
+           {"field": "t", "type": "quantitative", "title": titles["t"]}, {"field": "rate", "type": "quantitative", "title": "達成率", "format": ".0%"}]
+    layers = []
+    if "m" in used:
+        layers.append({"mark": {"type": "bar", "color": "#e6e9ed", "height": {"band": 0.75}}, "encoding": {"y": ycat, "x": xt("m")}})
+    layers.append({"mark": {"type": "bar", "color": "#4c78a8", "height": {"band": 0.32}, "tooltip": True}, "encoding": {"y": ycat, "x": xt("v"), "tooltip": tip}})
+    layers.append({"mark": {"type": "tick", "color": "#d62728", "thickness": 3, "size": 26, "tooltip": True}, "encoding": {"y": ycat, "x": xt("t"), "tooltip": tip}})
+    if _opt(opts, "bullet", "labels"):
+        layers.append({"mark": {"type": "text", "align": "left", "dx": 6, "dy": -14, "fontSize": 11},
+                       "encoding": {"y": ycat, "x": xt("v"), "text": {"field": "rate", "type": "quantitative", "format": ".0%"}}})
+    return {"transform": [{"calculate": "datum.t ? datum.v / datum.t : null", "as": "rate"}], "layer": layers}
+
+
+_BUILDERS = {"pareto": _pareto, "pyramid": _pyramid, "slope": _slope, "bullet": _bullet, "candle": _candle, "waterfall": _waterfall, "errorbar": _errorbar, "dumbbell": _dumbbell, "polar": _polar, "funnel": _funnel, "gantt": _gantt, "parallel": _parallel, "bump": _bump, "calendar": _calendar, "radar": _radar,
              "bar": _bar, "combo": _combo, "line": _line, "area": _area, "scatter": _scatter, "pie": _pie,
              "histogram": _histogram, "boxplot": _boxplot, "heatmap": _heatmap}
 
@@ -1061,6 +1215,10 @@ SAMPLES = {
     "parallel": (["名前", "価格", "性能", "軽さ", "電池", "デザイン"], [["A 機", "80", "70", "60", "90", "50"], ["B 機", "120", "95", "40", "60", "80"], ["C 機", "60", "50", "85", "75", "65"], ["D 機", "100", "85", "70", "50", "95"]]),
     "bump": (["チーム", "第 1 節", "第 2 節", "第 3 節", "第 4 節", "第 5 節"], [["赤", "30", "25", "35", "20", "40"], ["青", "28", "30", "22", "32", "30"], ["緑", "20", "33", "30", "35", "28"], ["黄", "15", "18", "26", "22", "35"]]),
     "calendar": (["日付", "件数"], [["2026-01-%02d" % d, str((d * 7) % 5 + 1)] for d in range(1, 29)] + [["2026-02-%02d" % d, str((d * 3) % 6)] for d in range(1, 29)]),
+    "pareto": (["不具合の原因", "件数"], [["寸法ずれ", "48"], ["傷", "27"], ["色むら", "12"], ["欠け", "8"], ["汚れ", "5"], ["その他", "3"]]),
+    "pyramid": (["年代", "男", "女"], [["70 歳以上", "180", "240"], ["60 代", "210", "230"], ["50 代", "260", "265"], ["40 代", "300", "290"], ["30 代", "270", "260"], ["20 代", "240", "235"], ["10 代", "200", "190"]]),
+    "slope": (["商品", "昨年", "今年"], [["A", "40", "55"], ["B", "62", "58"], ["C", "30", "30"], ["D", "75", "90"], ["E", "50", "35"]]),
+    "bullet": (["指標", "実績", "目標", "上限"], [["売上（百万円）", "270", "250", "300"], ["利益（百万円）", "22", "30", "40"], ["新規顧客（件）", "85", "80", "120"], ["満足度（点）", "4.1", "4.5", "5"]]),
     "radar": (["名前", "攻撃", "守備", "速さ", "技術", "体力"], [["選手 A", "80", "60", "90", "70", "75"], ["選手 B", "65", "85", "55", "80", "90"]]),
     "polar": (["月", "雨量"], [["1月", "40"], ["2月", "35"], ["3月", "60"], ["4月", "90"], ["5月", "120"], ["6月", "180"], ["7月", "150"], ["8月", "130"], ["9月", "170"], ["10月", "100"], ["11月", "60"], ["12月", "45"]]),
     "scatter": (["身長", "体重", "区分"], [["150", "48", "A"], ["158", "52", "A"], ["163", "58", "B"], ["170", "66", "B"], ["175", "72", "B"], ["180", "78", "A"], ["155", "50", "A"], ["168", "63", "B"]]),

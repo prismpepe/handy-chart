@@ -57,7 +57,7 @@ def drive():
     time.sleep(4)
     check("起動すると、棒グラフのサンプルが描かれる", drawn(), True)
     check("見出し（月・東京・大阪）が、軸の題と、系列の名前（凡例）に出る", [t in js("document.getElementById('chart').textContent") for t in ('月', '系列', '東京', '大阪')], [True] * 4)
-    for k in ('bar', 'combo', 'line', 'area', 'scatter', 'pie', 'histogram', 'boxplot', 'heatmap', 'candle', 'waterfall', 'errorbar', 'dumbbell', 'polar', 'funnel', 'gantt', 'parallel', 'bump', 'calendar', 'radar'):
+    for k in ('bar', 'combo', 'line', 'area', 'scatter', 'pie', 'histogram', 'boxplot', 'heatmap', 'candle', 'waterfall', 'errorbar', 'dumbbell', 'polar', 'funnel', 'gantt', 'parallel', 'bump', 'calendar', 'radar', 'pareto', 'pyramid', 'slope', 'bullet'):
         tab(k); time.sleep(.6)
         ok = drawn()
         err = js("document.getElementById('perr').textContent")

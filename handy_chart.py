@@ -17,7 +17,7 @@ import chartspec as C
 import winplace
 
 APP_NAME = "Handy Chart"
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.2.0"
 APP_TITLE = "%s v%s" % (APP_NAME, APP_VERSION)
 APP_DIR = "HandyChart"
 REPO_URL = "https://github.com/prismpepe/handy-chart"
