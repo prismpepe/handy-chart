@@ -873,10 +873,7 @@ async function render(spec, my, fit) {      // fit: 画面では、枠いっぱ�
   $('empty').style.display = 'none'; $('perr').textContent = '';
   try {
     if (view) { view.finalize(); view = null; }
-    const panels = spec.encoding && (spec.encoding.row || spec.encoding.column);      // 列・行の小分割は、幅・高さが 1 枚ごとの大きさなので、枠いっぱいにしない
-    // 幅・高さを指定していない方向は、枠いっぱいに描く。指定した方向は、その大きさで描く（枠より大きければ、スクロールする）
-    const co = (cur() && cur().opts) || {};
-    const shown = fit && !panels ? Object.assign({}, spec, { width: co.width === undefined || co.fluid ? 'container' : spec.width, height: co.height === undefined ? 'container' : spec.height }) : spec;
+    const shown = spec;          // 画面も、コードの指定どおりに描く（固定は数の大きさ、可変は横幅いっぱい）
     const r = await vegaEmbed('#chart', shown, { actions: false, renderer: 'svg', mode: 'vega-lite' });
     if (my !== undefined && my !== seq) { r.view.finalize(); return; }
     view = r.view; lastSpec = spec; setSave(true);
