@@ -9,6 +9,7 @@
 import base64
 import os
 import sys
+import threading
 
 from handy_core import clipboard, dialogs, runtime
 
@@ -17,7 +18,7 @@ import chartspec as C
 import winplace
 
 APP_NAME = "Handy Chart"
-APP_VERSION = "0.3.0"
+APP_VERSION = "0.4.0"
 APP_TITLE = "%s v%s" % (APP_NAME, APP_VERSION)
 APP_DIR = "HandyChart"
 REPO_URL = "https://github.com/prismpepe/handy-chart"
@@ -107,6 +108,9 @@ def table_rows(text, delimiter=None, has_header=None):
     return (rows[0], rows[1:]) if h else (["列%d" % (i + 1) for i in range(n)], rows)
 
 
+_PREFS_LOCK = threading.Lock()
+
+
 class Api:
     def __init__(self):
         self._window = None
@@ -140,11 +144,12 @@ class Api:
 
     def set_prefs(self, prefs):
         if isinstance(prefs, dict):
-            data = settings.load()
-            merged = dict(data.get("prefs", {}))
-            merged.update({k: v for k, v in prefs.items() if isinstance(k, str) and isinstance(v, (str, int, bool))})
-            data["prefs"] = merged
-            settings.save(data)
+            with _PREFS_LOCK:                                         # 画面から続けて呼ばれても、片方の保存が消えないように（読んで・書き換えて・書く間を、1 つずつにする）
+                data = settings.load()
+                merged = dict(data.get("prefs", {}))
+                merged.update({k: v for k, v in prefs.items() if isinstance(k, str) and isinstance(v, (str, int, bool))})
+                data["prefs"] = merged
+                settings.save(data)
             if "log" in prefs:
                 applog.set_enabled(prefs["log"])
                 if prefs["log"]:

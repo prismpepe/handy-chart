@@ -1,6 +1,6 @@
 // README・説明書用の画面写真を撮る（dist/HandyChart.exe を、一時の設定フォルダーで動かす）。
 //   node tools/make_screenshots.mjs        → docs/images/HandyChart-*.png
-//   node tools/make_screenshots.mjs bar,search,settings   （種類の名前のほか、search（図を探す）と settings（設定欄）も撮れる）
+//   node tools/make_screenshots.mjs bar,search,settings   （種類の名前のほか、search（図を探す）・fav（よく使う）・settings（設定欄）も撮れる）
 import { spawn } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -40,6 +40,15 @@ try {
       await ev(`(() => { const e = document.getElementById('tabSearch'); e.value = '順位'; e.dispatchEvent(new Event('input')); })(); null`); await sleep(600);
       await shot('menu-search');
       await ev(`(() => { const e = document.getElementById('tabSearch'); e.value = ''; e.dispatchEvent(new Event('input')); })(); null`);
+      continue;
+    }
+    if (k === 'fav') {               // 「★ よく使う」: 未登録の案内と、登録した図だけが並んだところ
+      await ev(`document.querySelector('#cats .cat[data-g="★ よく使う"]').click(); null`); await sleep(800);
+      await shot('fav-empty');
+      await ev(`['bar', 'pie', 'radar', 'violin', 'gantt'].forEach(k => toggleFav(k)); null`); await sleep(300);
+      await ev(`document.querySelector('#cats .cat[data-g="★ よく使う"]').click(); null`); await sleep(2500);
+      await shot('fav');
+      await ev(`['bar', 'pie', 'radar', 'violin', 'gantt'].forEach(k => toggleFav(k)); document.querySelector('#cats .cat').click(); null`); await sleep(500);
       continue;
     }
     if (k === 'settings') {          // 設定欄が全部入る高さで撮る

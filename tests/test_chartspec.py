@@ -526,3 +526,19 @@ def test_fluid_width_keeps_numeric_height():
         if cols:
             assert sp["usermeta"]["fluidPanels"]["cols"] == cols, k
         assert "usermeta" not in C.build(k, n, r, {})["spec"], k          # 可変にしなければ、ヒントは付かない
+
+
+def test_設定の保存は同時に呼んでも両方残る(tmp_path, monkeypatch):
+    """画面から set_prefs が続けて呼ばれても、片方の保存が消えない（読んで・書き換えて・書く間を、1 つずつにする）"""
+    import threading
+    store = {}
+    monkeypatch.setattr(app.settings, "load", lambda: dict(store))
+    def save(d):
+        import time
+        time.sleep(0.001)
+        store.clear(); store.update(d)
+    monkeypatch.setattr(app.settings, "save", save)
+    api = app.Api()
+    ts = [threading.Thread(target=api.set_prefs, args=({"k%d" % i: i},)) for i in range(20)]
+    [t.start() for t in ts]; [t.join() for t in ts]
+    assert sorted(store["prefs"]) == sorted("k%d" % i for i in range(20))

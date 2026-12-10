@@ -34,6 +34,13 @@ select, input[type=text], input[type=number], textarea { background: var(--bg); 
 #tabs .tab { border: 1px solid var(--border); border-radius: 6px; padding: 4px 14px; font-weight: 600; color: var(--muted); }
 #tabs .tab:hover { color: var(--fg); background: var(--panel); }
 #tabs .tab.on { color: var(--accent-fg); background: var(--accent); border-color: var(--accent); }
+.favnote { color: var(--muted); font-size: 12px; padding: 4px 6px; }
+#tabs .tab.dragover { outline: 2px solid var(--accent); }
+#btnFav { align-self: center; margin-bottom: 4px; }
+#btnFav.on { color: #d29922; }
+#favEmpty { position: absolute; inset: 0; z-index: 5; background: var(--bg); display: flex; align-items: center; justify-content: center; text-align: center; color: var(--muted); line-height: 1.9; padding: 24px; }
+#favEmpty[hidden] { display: none; }
+#favEmpty b { color: var(--fg, inherit); font-size: 15px; }
 #tabSearch { width: 130px; padding: 3px 10px; border-radius: 16px; margin: 0 0 4px 10px; align-self: center; }
 #btnAbout { align-self: center; margin-bottom: 6px; }
 #main { flex: 1; min-height: 0; display: flex; position: relative; }
@@ -120,8 +127,9 @@ dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1
 </style>
 </head>
 <body>
-<div id="toolbar"><span id="cats"></span><input type="text" id="tabSearch" placeholder="図を探す" title="図の名前の一部を打つと、全カテゴリーから該当する図だけに絞ります（Enter で先頭の図を開く・Esc で解除）" autocomplete="off"><span style="flex:1"></span><button id="btnAbout" title="このアプリについて（バージョン・ライセンス）" aria-label="このアプリについて">ⓘ</button><span id="tabs"></span></div>
+<div id="toolbar"><span id="cats"></span><input type="text" id="tabSearch" placeholder="図を探す" title="図の名前の一部を打つと、全カテゴリーから該当する図だけに絞ります（Enter で先頭の図を開く・Esc で解除）" autocomplete="off"><span style="flex:1"></span><button id="btnFav" title="">☆</button><button id="btnAbout" title="このアプリについて（バージョン・ライセンス）" aria-label="このアプリについて">ⓘ</button><span id="tabs"></span></div>
 <div id="main">
+  <div id="favEmpty" hidden><div><b>「★ よく使う」には、まだ何も登録されていません</b><br>他のカテゴリーで図を開き、右上の ☆ を押すか、図のボタンを右クリックして<br>「★ よく使うに入れる」を選ぶと、ここから開けるようになります（12 個まで）。</div></div>
   <section id="left">
     <div class="inhead"><h2 id="kTitle"></h2><span class="grow"></span><button id="btnSaveInput" title="いまの入力（表・設定）を、ファイル（JSON）に保存します">入力を保存</button><button id="btnLoadInput" title="保存した入力のファイルを読み込みます（図の種類も、そのファイルのものに切り替わります）">入力を読み込む</button></div>
     <p class="hint" id="kHint"></p>
@@ -674,7 +682,12 @@ async function bootMain() {
   if (THEMES.some(t => t[0] === prefs.theme)) $('theme').value = prefs.theme;
   if (Number.isInteger(prefs.leftW) && prefs.leftW > 0) setLeftW(prefs.leftW);
   if (Number.isInteger(prefs.codeH)) setCodeH(prefs.codeH);
-  selectKind(KINDS[prefs.kind] ? prefs.kind : 'bar');
+  favs = String(prefs.favs || '').split(',').filter((k, i, a) => KINDS[k] && a.indexOf(k) === i).slice(0, FAV_MAX);
+  const k0 = KINDS[prefs.kind] ? prefs.kind : 'bar';
+  renderFavs();
+  if (prefs.favOn === true && favs.includes(k0)) showGroup(FAV);
+  selectKind(k0);
+  tabsReady = true;
 }
 async function loadVega() {
   if (window.vegaEmbed) return;
@@ -694,9 +707,25 @@ const KIND_ALIASES = {
   boxplot: '箱ひげ 四分位', heatmap: 'ヒート', candle: '株価 ローソク', waterfall: '増減 滝', errorbar: '誤差 信頼区間', dumbbell: '比較 前後', polar: '鶏頭 ローズ 放射',
   funnel: '漏斗 コンバージョン', gantt: '工程表 スケジュール 日程', parallel: '多変量', bump: '順位 ランキング', calendar: '日付 ヒートマップ', radar: 'レーダー スパイダー クモの巣', violin: '密度 分布の形 バイオリン', ridge: 'ジョイプロット 密度 分布', strip: 'ドットプロット 点 ジッター', band: '信頼区間 予測 範囲 帯', splom: '散布図行列 相関 ペア', mosaic: 'マリメッコ モザイク 構成', pareto: 'QC 不具合 ABC 累積比率 80', pyramid: '人口 男女 左右 年齢', slope: '前後 変化 2時点', bullet: '目標 達成 実績 KPI',
 };
-let activeGroup = '';
+const FAV = '★ よく使う', FAV_MAX = 12;
+let favs = [], activeGroup = '', tabsReady = false, favDrag = null;
 const lastInGroup = {};        // カテゴリーごとに、最後に開いた図
 const groupOf = k => { const g = KIND_GROUPS.find(q => q[1].includes(k)); return g ? g[0] : 'その他'; };
+function makeTab(k, group, fav) {
+  const b = document.createElement('button'); b.className = 'tab'; b.dataset.k = k; b.textContent = KINDS[k].label;
+  b.dataset.find = [KINDS[k].label, k, group, KIND_ALIASES[k] || ''].join(' ').toLowerCase();
+  b.onclick = () => { if (!fav) showGroup(groupOf(k)); selectKind(k); };
+  b.addEventListener('contextmenu', e => { e.preventDefault(); openTabMenu(k, e.clientX, e.clientY, fav); });
+  if (fav) {                          // よく使うの中は、ドラッグで並べ替える
+    b.draggable = true;
+    b.addEventListener('dragstart', e => { favDrag = k; e.dataTransfer.setData('text/plain', k); e.dataTransfer.effectAllowed = 'move'; });
+    b.addEventListener('dragover', e => { if (favDrag && favDrag !== k) { e.preventDefault(); b.classList.add('dragover'); } });
+    b.addEventListener('dragleave', () => b.classList.remove('dragover'));
+    b.addEventListener('drop', e => { e.preventDefault(); b.classList.remove('dragover'); if (favDrag && favDrag !== k) moveFavTo(favDrag, k); favDrag = null; });
+    b.addEventListener('dragend', () => { favDrag = null; });
+  }
+  return b;
+}
 function buildTabs() {
   $('tabs').innerHTML = ''; $('cats').innerHTML = '';
   const placed = new Set(KIND_GROUPS.flatMap(g => g[1])), rest = Object.keys(KINDS).filter(k => !placed.has(k));
@@ -707,19 +736,56 @@ function buildTabs() {
     $('cats').appendChild(c);
     const g = document.createElement('span'); g.className = 'grp'; g.dataset.g = name;
     const n = document.createElement('span'); n.className = 'gname'; n.textContent = name; g.appendChild(n);
-    for (const k of ks) if (KINDS[k]) {
-      const b = document.createElement('button'); b.className = 'tab'; b.dataset.k = k; b.textContent = KINDS[k].label;
-      b.dataset.find = [KINDS[k].label, k, name, KIND_ALIASES[k] || ''].join(' ').toLowerCase();
-      b.onclick = () => { showGroup(groupOf(k)); selectKind(k); };
-      g.appendChild(b);
-    }
+    for (const k of ks) if (KINDS[k]) g.appendChild(makeTab(k, name, false));
     $('tabs').appendChild(g);
   }
+  // よく使う: 並びの最後。利用者が選んだ図だけを入れる（未登録のときは、空で、案内を出す）
+  const fc = document.createElement('button'); fc.className = 'cat'; fc.textContent = FAV; fc.dataset.g = FAV;
+  fc.onclick = () => {
+    $('tabSearch').value = ''; showGroup(FAV);
+    const k = favs.includes(lastInGroup[FAV]) ? lastInGroup[FAV] : favs[0];
+    if (k) selectKind(k);                                     // 空のときは、図を出さず、案内だけを出す
+  };
+  $('cats').appendChild(fc);
+  const fg = document.createElement('span'); fg.className = 'grp favg'; fg.dataset.g = FAV; $('tabs').appendChild(fg);
+  renderFavs();
   showGroup(activeGroup || groups[0][0]);
 }
+function renderFavs() {
+  const fg = document.querySelector('#tabs .favg'); if (!fg) return;
+  fg.innerHTML = '';
+  favs.forEach(k => fg.appendChild(makeTab(k, FAV, true)));
+  if (!favs.length) { const n = document.createElement('span'); n.className = 'favnote'; n.textContent = '（まだ登録がありません）'; fg.appendChild(n); }
+  document.querySelectorAll('#tabs .tab').forEach(b => b.classList.toggle('on', b.dataset.k === kind));
+  updateFavBtn();
+}
+function saveFavs() { try { api().set_prefs({ favs: favs.join(',') }); } catch (e) { } }
+function toggleFav(k) {
+  if (favs.includes(k)) { favs = favs.filter(q => q !== k); status('「よく使う」から外しました: ' + KINDS[k].label, 3000); }
+  else if (favs.length >= FAV_MAX) { status('「よく使う」は ' + FAV_MAX + ' 個までです。外してから入れてください', 4000); return; }
+  else { favs.push(k); status('「よく使う」に入れました: ' + KINDS[k].label, 3000); }
+  saveFavs(); renderFavs(); filterTabs();
+}
+function moveFav(k, d) { const i = favs.indexOf(k), j = i + d; if (i < 0 || j < 0 || j >= favs.length) return; [favs[i], favs[j]] = [favs[j], favs[i]]; saveFavs(); renderFavs(); filterTabs(); }
+function moveFavTo(k, target) { favs = favs.filter(q => q !== k); favs.splice(favs.indexOf(target), 0, k); saveFavs(); renderFavs(); filterTabs(); }
+function openTabMenu(k, x, y, inFav) {
+  const on = favs.includes(k), i = favs.indexOf(k);
+  showCtxMenu(x, y, [
+    { label: KINDS[k].label, off: true, head: true }, '-',
+    { label: on ? '★ よく使うから外す' : '★ よく使うに入れる', off: !on && favs.length >= FAV_MAX, run: () => toggleFav(k) },
+  ].concat(inFav ? ['-', { label: '左へ移動', off: i <= 0, run: () => moveFav(k, -1) }, { label: '右へ移動', off: i >= favs.length - 1, run: () => moveFav(k, 1) }] : []));
+}
+function updateFavBtn() {
+  const b = $('btnFav'); if (!b) return;
+  const on = favs.includes(kind); b.textContent = on ? '★' : '☆'; b.classList.toggle('on', on);
+  const none = activeGroup === FAV && !favs.length; b.disabled = none; $('favEmpty').hidden = !none;      // 未登録で ★ を開いたときは、図を何も出さない
+  b.title = on ? '「よく使う」から外します' : '「よく使う」に入れます（12 個まで。図のボタンを右クリックしても入れられます）';
+}
+$('btnFav').onclick = () => toggleFav(kind);
 function showGroup(name) {
-  activeGroup = name;
+  activeGroup = name; updateFavBtn();
   $('cats').querySelectorAll('.cat').forEach(c => c.classList.toggle('on', c.dataset.g === name));
+  if (tabsReady) { try { api().set_prefs({ favOn: name === FAV }); } catch (e) { } }       // 起動中の組み立てでは、前回の記憶を上書きしない
   filterTabs();
 }
 // 図を探す: 打った文字を含む図だけを出す（空白で区切ると、すべてを含むものだけ）
@@ -730,7 +796,7 @@ function filterTabs() {
   document.querySelectorAll('#tabs .grp').forEach(g => {
     let any = false;
     g.querySelectorAll('.tab').forEach(b => { const show = words.every(w => b.dataset.find.includes(w)); b.hidden = !show; if (show) any = true; });
-    g.hidden = searching ? !any : g.dataset.g !== activeGroup;
+    g.hidden = searching ? (!any || g.classList.contains('favg')) : g.dataset.g !== activeGroup;
   });
 }
 $('tabSearch').addEventListener('input', filterTabs);
@@ -740,7 +806,10 @@ $('tabSearch').addEventListener('keydown', e => {
   else if (e.key === 'Escape') { $('tabSearch').value = ''; filterTabs(); $('tabSearch').blur(); }
 });
 function selectKind(k) {
-  kind = k; kindShown = true; lastInGroup[groupOf(k)] = k; if (activeGroup !== groupOf(k) && !$('tabSearch').value) showGroup(groupOf(k));
+  kind = k; kindShown = true; lastInGroup[groupOf(k)] = k; lastInGroup[FAV] = k;
+  if (activeGroup === FAV && favs.includes(k)) { /* よく使うの中で選んだ図は、そのまま */ }
+  else if (activeGroup !== groupOf(k) && !$('tabSearch').value) showGroup(groupOf(k));
+  updateFavBtn();
   document.querySelectorAll('#tabs .tab').forEach(b => b.classList.toggle('on', b.dataset.k === k));
   $('kTitle').textContent = KINDS[k].label; $('kHint').textContent = HINTS[k] || '';
   try { api().set_prefs({ kind: k }); } catch (e) { }
