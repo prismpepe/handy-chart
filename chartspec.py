@@ -351,6 +351,7 @@ def _finish(kind, spec, opts):
         return spec
     spec["width"], spec["height"] = W, H
     spec = _apply_control(kind, spec, opts)
+    spec = _apply_range(kind, spec, opts)
     spec = _apply_ref(kind, spec, opts)
     if opts.get("facet") and kind in FACET_KINDS:
         spec = _wrap_facet(spec, opts)
@@ -595,6 +596,48 @@ def _apply_ref(kind, spec, opts):
             mark = {"type": "text", "align": "right", "baseline": "bottom", "dy": -4, "color": color}
         enc["text"] = {"value": label}
         spec["layer"].append({"mark": mark, "encoding": enc})
+    return spec
+
+
+RANGE_KINDS = ("scatter", "bar", "line", "area", "combo")
+
+
+def _apply_range(kind, spec, opts):
+    """軸の範囲（最小・最大）を決める。設定した側だけ固定し、範囲の外へ出る線・棒は切る。
+    散布図は xmin/xmax と ymin/ymax。そのほかは、値の軸（横向きの棒は横軸）を ymin/ymax で。"""
+    if kind not in RANGE_KINDS or (kind == "combo" and spec.get("resolve")):
+        return spec
+    horiz = kind == "bar" and _opt(opts, "bar", "orient") == "h"
+    chans = {"x": ("xmin", "xmax"), "y": ("ymin", "ymax")} if kind == "scatter" else {("x" if horiz else "y"): ("ymin", "ymax")}
+    num = lambda k: parse_number(opts.get(k)) if opts.get(k) not in (None, "") else None
+    touched = False
+
+    def walk(node):
+        nonlocal touched
+        if not isinstance(node, dict):
+            return
+        enc = node.get("encoding")
+        if isinstance(enc, dict):
+            for ch, (kmin, kmax) in chans.items():
+                e = enc.get(ch)
+                lo, hi = num(kmin), num(kmax)
+                if isinstance(e, dict) and e.get("type") == "quantitative" and ("field" in e or "datum" in e) and (lo is not None or hi is not None):
+                    sc = dict(e.get("scale") or {})
+                    if lo is not None:
+                        sc["domainMin"] = lo
+                    if hi is not None:
+                        sc["domainMax"] = hi
+                    sc["nice"] = False
+                    e["scale"] = sc
+                    touched = True
+                    m = node.get("mark")
+                    if isinstance(m, str):
+                        node["mark"] = m = {"type": m}
+                    if isinstance(m, dict):
+                        m["clip"] = True
+        for sub in node.get("layer", []):
+            walk(sub)
+    walk(spec)
     return spec
 
 

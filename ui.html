@@ -742,11 +742,13 @@ function selectKind(k) {
 function renderOpts() {
   const REF_KINDS = ['bar', 'line', 'area', 'scatter', 'combo'];
   const refDefs = REF_KINDS.includes(kind) ? [{ k: 'refline', label: '基準線の値', type: 'num', pair: 3 }, { k: 'reflabel', label: '基準線名', type: 'text', pair: 3 }] : [];
+  const rangeDefs = kind === 'scatter' ? [{ k: 'xmin', label: '横軸の最小', type: 'num', pair: 4 }, { k: 'xmax', label: '横軸の最大', type: 'num', pair: 4 }, { k: 'ymin', label: '縦軸の最小', type: 'num', pair: 5 }, { k: 'ymax', label: '縦軸の最大', type: 'num', pair: 5 }]
+    : ['bar', 'line', 'area', 'combo'].includes(kind) ? [{ k: 'ymin', label: '軸の最小', type: 'num', pair: 5 }, { k: 'ymax', label: '軸の最大', type: 'num', pair: 5 }] : [];
   const srcDefs = cur().source && KINDS[kind].agg_ok ? [{ k: 'agg', label: '集計（値）', type: 'select', choices: [['', 'しない'], ['sum', '合計'], ['mean', '平均'], ['median', '中央値'], ['min', '最小'], ['max', '最大'], ['count', '件数']] }, { k: 'timeunit', label: '日付の単位', type: 'select', choices: [['', 'しない'], ['year', '年'], ['yearmonth', '年月'], ['month', '月（1〜12 月）'], ['day', '曜日'], ['hours', '時']] }] : [];
   if (cur().source && kind === 'scatter') srcDefs.push({ k: 'bin', label: '階級数', tip: '色の数値を、階級に分けます（階級数）', type: 'num' });
   if (cur().source && kind === 'bar') srcDefs.push({ k: 'bin', label: '階級数', tip: '横軸の数値を、階級に分けます（階級数）', type: 'num' });
   const facetDefs = ['bar', 'line', 'area', 'scatter'].includes(kind) ? [{ k: 'facet', label: '系列（色分け）ごとに小さな図に分ける', type: 'check' }] : [];
-  const defs = srcDefs.concat(OPT_DEFS[kind]).concat(facetDefs).concat(refDefs).concat([{ k: 'title', label: '表題', type: 'text' }, { k: 'fontsize', label: '軸の文字', type: 'fs', pair: 1 }, { k: 'legendsize', label: '凡例の文字', type: 'fs', pair: 1 }, { k: 'width', label: '幅', type: 'size', pair: 2 }, { k: 'height', label: '高さ', type: 'size', pair: 2 }]), o = cur().opts, box = $('opts');
+  const defs = srcDefs.concat(OPT_DEFS[kind]).concat(facetDefs).concat(rangeDefs).concat(refDefs).concat([{ k: 'title', label: '表題', type: 'text' }, { k: 'fontsize', label: '軸の文字', type: 'fs', pair: 1 }, { k: 'legendsize', label: '凡例の文字', type: 'fs', pair: 1 }, { k: 'width', label: '幅', type: 'size', pair: 2 }, { k: 'height', label: '高さ', type: 'size', pair: 2 }]), o = cur().opts, box = $('opts');
   box.innerHTML = '';
   let pairId = 0;
   const checksBox = document.createElement('div'); checksBox.className = 'checks'; box.appendChild(checksBox);

@@ -466,3 +466,19 @@ def test_scatter_loess_uses_loess_transform():
     assert "loess" in tr and "regression" not in tr
     sp = C.build("scatter", ["x", "y"], [["1", "2"], ["2", "3"], ["3", "5"]], {"trend": "poly"})["spec"]
     assert sp["layer"][1]["transform"][0]["method"] == "poly"
+
+
+def test_axis_range_set_only_when_given():
+    rows = [["1", "10"], ["2", "30"], ["3", "20"], ["4", "60"]]
+    base = C.build("scatter", ["x", "y"], rows, {"trend": "poly"})["spec"]
+    assert "domainMin" not in str(base) and "clip" not in str(base)
+    sp = C.build("scatter", ["x", "y"], rows, {"trend": "poly", "ymin": 0, "ymax": 100, "xmin": 0})["spec"]
+    for lay in sp["layer"]:
+        assert lay["encoding"]["y"]["scale"]["domainMin"] == 0 and lay["encoding"]["y"]["scale"]["domainMax"] == 100
+        assert lay["encoding"]["x"]["scale"]["domainMin"] == 0 and "domainMax" not in lay["encoding"]["x"]["scale"]
+        assert lay["mark"]["clip"] is True
+
+
+def test_axis_range_bar_horizontal_uses_x():
+    sp = C.build("bar", ["c", "v"], [["a", "5"], ["b", "9"]], {"orient": "h", "ymax": 20})["spec"]
+    assert sp["layer"][0]["encoding"]["x"]["scale"]["domainMax"] == 20
