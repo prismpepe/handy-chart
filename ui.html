@@ -77,6 +77,7 @@ label.row.chk > span.k { width: auto; flex: 1 1 auto; }
 #perr { position: absolute; left: 20px; top: 20px; color: var(--danger); white-space: pre-wrap; }
 #empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); text-align: center; padding: 20px; }
 .codebar { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-top: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; }
+.grp2 { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
 .codebar label.k { color: var(--muted); font-size: 12px; }
 #code { height: 200px; border: 0; border-top: 1px solid var(--border); border-radius: 0; font: 13px/1.45 Consolas, "BIZ UDGothic", monospace; resize: none; flex: none; white-space: pre; }
 #status { padding: 3px 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; min-height: 24px; }
@@ -156,12 +157,18 @@ dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1
     <div class="codebar">
       <label class="k" for="theme">テーマ</label><select id="theme" title="グラフ全体の配色・書体（Vega のテーマ）。コードにも書き込まれるので、Markdown に貼っても同じ見た目になります"></select>
       <span class="grow"></span>
+      <div class="grp2">
       <button id="btnCopyMd" title="```vega-lite で囲んでコピーします（Markdown に貼れます）">Markdown 用にコピー</button>
       <button id="btnSaveMd">.md 保存</button>
+      </div>
+      <div class="grp2">
       <button id="btnCopy">コードをコピー</button>
       <button id="btnSaveJson">.json 保存</button>
+      </div>
+      <div class="grp2">
       <button id="btnSaveSvg">SVG 保存</button>
       <button id="btnSavePng" title="PNG 画像で保存します">PNG 保存</button><label for="pngScale" class="k" style="margin-left:6px">PNG の倍率</label><select id="pngScale" title="PNG 保存の大きさ（表示サイズの何倍の画素数で保存するか）"><option value="1">1 倍</option><option value="2" selected>2 倍</option><option value="3">3 倍</option></select>
+      </div>
       <small id="vlver" class="hint" style="margin:0"></small>
     </div>
     <textarea id="code" spellcheck="false" title="コード欄で Vega-Lite の JSON を修正できます。ただし、入力データを変更すると、修正は上書きされます。"></textarea>
