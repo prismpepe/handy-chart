@@ -156,10 +156,10 @@ dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1
     <div class="codebar">
       <label class="k" for="theme">テーマ</label><select id="theme" title="グラフ全体の配色・書体（Vega のテーマ）。コードにも書き込まれるので、Markdown に貼っても同じ見た目になります"></select>
       <span class="grow"></span>
-      <button id="btnCopy">コードをコピー</button>
       <button id="btnCopyMd" title="```vega-lite で囲んでコピーします（Markdown に貼れます）">Markdown 用にコピー</button>
-      <button id="btnSaveJson">.json 保存</button>
       <button id="btnSaveMd">.md 保存</button>
+      <button id="btnCopy">コードをコピー</button>
+      <button id="btnSaveJson">.json 保存</button>
       <button id="btnSaveSvg">SVG 保存</button>
       <button id="btnSavePng" title="PNG 画像で保存します">PNG 保存</button><label for="pngScale" class="k" style="margin-left:6px">PNG の倍率</label><select id="pngScale" title="PNG 保存の大きさ（表示サイズの何倍の画素数で保存するか）"><option value="1">1 倍</option><option value="2" selected>2 倍</option><option value="3">3 倍</option></select>
       <small id="vlver" class="hint" style="margin:0"></small>
