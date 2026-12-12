@@ -48,7 +48,7 @@ select, input[type=text], input[type=number], textarea { background: var(--bg); 
 #splitter { flex: none; width: 7px; margin: 0 -3px; cursor: col-resize; position: relative; z-index: 5; touch-action: none; }
 #splitter::after { content: ''; position: absolute; left: 3px; top: 0; bottom: 0; width: 1px; background: var(--border); }
 #splitter:hover::after, #splitter.drag::after { width: 3px; left: 2px; background: var(--accent); }
-#right { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#right { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
 h2 { margin: 0; font-size: 21px; }
 .inhead { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
 .inhead .grow, .codebar .grow { flex: 1; }
@@ -76,7 +76,7 @@ label.row.chk > span.k { width: auto; flex: 1 1 auto; }
 #chart { width: 100%; height: 100%; }
 #perr { position: absolute; left: 20px; top: 20px; color: var(--danger); white-space: pre-wrap; }
 #empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); text-align: center; padding: 20px; }
-.codebar { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-top: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; }
+.codebar { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-top: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; flex: none; }
 .grp2 { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
 .codebar label.k { color: var(--muted); font-size: 12px; }
 #code { height: 200px; border: 0; border-top: 1px solid var(--border); border-radius: 0; font: 13px/1.45 Consolas, "BIZ UDGothic", monospace; resize: none; flex: none; white-space: pre; }
@@ -155,7 +155,7 @@ dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1
     <div id="preview"><div id="empty">左の表に値を入れると、ここにグラフが出ます。</div><div id="chart"></div><div id="perr"></div></div>
     <div id="vsplit" role="separator" aria-orientation="horizontal" title="ドラッグして、チャートとコードの高さを変えます（ダブルクリックで元の高さ）"></div>
     <div class="codebar">
-      <label class="k" for="theme">テーマ</label><select id="theme" title="グラフ全体の配色・書体（Vega のテーマ）。コードにも書き込まれるので、Markdown に貼っても同じ見た目になります"></select>
+      <label class="k" for="theme">テーマ</label><select id="theme" title="グラフ全体の配色・書体（Vega のテーマ）。コードにも書き込まれるので、Markdown に貼っても同じ見た目になります"></select><small id="vlver" class="hint" style="margin:0"></small>
       <span class="grow"></span>
       <div class="grp2">
       <button id="btnCopyMd" title="```vega-lite で囲んでコピーします（Markdown に貼れます）">Markdown 用にコピー</button>
@@ -167,9 +167,10 @@ dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1
       </div>
       <div class="grp2">
       <button id="btnSaveSvg">SVG 保存</button>
-      <button id="btnSavePng" title="PNG 画像で保存します">PNG 保存</button><label for="pngScale" class="k" style="margin-left:6px">PNG の倍率</label><select id="pngScale" title="PNG 保存の大きさ（表示サイズの何倍の画素数で保存するか）"><option value="1">1 倍</option><option value="2" selected>2 倍</option><option value="3">3 倍</option></select>
       </div>
-      <small id="vlver" class="hint" style="margin:0"></small>
+      <div class="grp2">
+      <label for="pngScale" class="k">PNG の倍率</label><select id="pngScale" title="PNG 保存の大きさ（表示サイズの何倍の画素数で保存するか）"><option value="1">1 倍</option><option value="2" selected>2 倍</option><option value="3">3 倍</option></select><button id="btnSavePng" title="PNG 画像で保存します">PNG 保存</button>
+      </div>
     </div>
     <textarea id="code" spellcheck="false" title="コード欄で Vega-Lite の JSON を修正できます。ただし、入力データを変更すると、修正は上書きされます。"></textarea>
   </section>
@@ -1152,6 +1153,16 @@ setupSplitter($('splitter'), e => setLeftW(e.clientX - main.getBoundingClientRec
 setupSplitter($('vsplit'), e => setCodeH(right.getBoundingClientRect().bottom - e.clientY - bar.offsetHeight),
   () => savePref({ codeH: Math.round(code.getBoundingClientRect().height) }), () => { setCodeH(200); savePref({ codeH: 200 }); });
 window.addEventListener('resize', () => { if (code.style.height) setCodeH(code.getBoundingClientRect().height); });
+
+// WebView2 は、保存バーが折り返して高さが変わった直後に、古い描画が残ることがある（ホバーした所だけ描き直される）。
+// 高さが変わったら、右側の領域を一度、別の描画面に載せ直して、全体を描き直させる。
+function repaintRight() {
+  const r = document.getElementById('right'); if (!r) return;
+  r.style.transform = 'translateZ(0)';
+  requestAnimationFrame(() => requestAnimationFrame(() => { r.style.transform = ''; }));
+}
+if (window.ResizeObserver) new ResizeObserver(() => { if (code.style.height) setCodeH(code.getBoundingClientRect().height); repaintRight(); }).observe(bar);
+window.addEventListener('resize', repaintRight);   // 保存バーが折り返して高さが変わっても、はみ出さない
 window.addEventListener('resize', () => { if (lastSpec && view) refresh(); });
 
 // ---- このアプリについて

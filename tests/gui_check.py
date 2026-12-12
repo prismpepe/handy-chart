@@ -402,6 +402,11 @@ def drive():
     js("Array.from(document.querySelectorAll('#cats .cat')).pop().click(); null"); time.sleep(.8)
     check("「よく使う」を開くと、保存されている最新の内容を読み直す", [favs(), js("kind")], ['["gantt"]', 'gantt'])
     api.set_prefs({'favs': ''}); js("syncFavs(); document.querySelector('#cats .cat').click(); null"); time.sleep(.5)
+    # 保存バーが縮まない（狭い窓でも、ボタンが切れず、重ならない）
+    for (ww, hh) in ((900, 600), (1280, 820)):
+        w.resize(ww, hh); time.sleep(1.2)
+        r = js("(() => { const b = document.querySelector('.codebar'), c = document.getElementById('code'), br = b.getBoundingClientRect(), cr = c.getBoundingClientRect(); return [b.scrollHeight <= b.clientHeight + 1, br.bottom <= cr.top + 1, cr.bottom <= document.getElementById('right').getBoundingClientRect().bottom + 1]; })()")
+        check("保存バー（%dx%d）: ボタンが切れず、コード欄と重ならず、枠からはみ出さない" % (ww, hh), r, [True, True, True])
     print('RESULT %d / %d' % (sum(results), len(results)), flush=True)
     w.destroy()
 
